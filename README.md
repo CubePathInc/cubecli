@@ -323,7 +323,7 @@ a route, BGP peer, load balancer or alert is the uuid too.
 
 | Command | Description |
 |---------|-------------|
-| `cubecli cdn zone list\|show\|create\|update\|delete` | Zone management (`update` takes `--waf-mode` (off, log or block), `--waf-threshold`, `--waf-level`, `--waf-exclude-rule-ids`, `--waf-exclude-categories`) |
+| `cubecli cdn zone list\|show\|create\|update\|delete` | Zone management (`update` takes `--waf-mode` (off, log or block), `--waf-threshold`, `--waf-level`, `--waf-exclude-rule-ids`, `--waf-exclude-categories`; HTTPS with `--always-https`, `--min-tls 1.2\|1.3`, `--hsts`, `--hsts-max-age`, `--hsts-include-subdomains`, `--hsts-preload`; `--websockets`, `--image-transform`; JS challenge with `--challenge-ttl` (minutes) and `--challenge-difficulty`; a switch is turned off with `=false`) |
 | `cubecli cdn zone pricing <uuid>` | Zone pricing details |
 | `cubecli cdn origin list\|create\|update\|delete` | Origin management |
 | `cubecli cdn rule list\|show\|create\|update\|delete` | Edge rules |
