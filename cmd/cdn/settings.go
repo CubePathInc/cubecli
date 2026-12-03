@@ -16,8 +16,8 @@ func addZoneSettingsFlags(cmd *cobra.Command) {
 	cmd.Flags().Bool("hsts-preload", false, "Mark the host for browser preload lists (needs --hsts-include-subdomains and a max-age of at least 31536000; hard to undo)")
 	cmd.Flags().Bool("websockets", false, "Let WebSocket connections through to the origin (--websockets=false to refuse them)")
 	cmd.Flags().Bool("image-transform", false, "Serve /cdn-cgi/image/<options>/<path> through the image service (--image-transform=false to turn it off)")
-	cmd.Flags().Int("challenge-ttl", 0, "Minutes a visitor that solved the JS challenge is not asked again, 10 to 1440")
-	cmd.Flags().Int("challenge-difficulty", 0, "Proof-of-work difficulty of the JS challenge, 12 to 20")
+	cmd.Flags().Int("challenge-ttl", 0, "Minutes a visitor that solved the JS challenge is not asked again, 5 to 1440")
+	cmd.Flags().Int("challenge-difficulty", 0, "Proof-of-work difficulty of the JS challenge, 12 to 22")
 }
 
 // zoneSettingsBody adds to body the fields of the settings flags that were set.
@@ -76,15 +76,15 @@ func zoneSettingsBody(cmd *cobra.Command, body map[string]interface{}) error {
 	challenge := map[string]interface{}{}
 	if f.Changed("challenge-ttl") {
 		v, _ := f.GetInt("challenge-ttl")
-		if v < 10 || v > 1440 {
-			return fmt.Errorf("--challenge-ttl must be between 10 and 1440 minutes")
+		if v < 5 || v > 1440 {
+			return fmt.Errorf("--challenge-ttl must be between 5 and 1440 minutes")
 		}
 		challenge["ttl_minutes"] = v
 	}
 	if f.Changed("challenge-difficulty") {
 		v, _ := f.GetInt("challenge-difficulty")
-		if v < 12 || v > 20 {
-			return fmt.Errorf("--challenge-difficulty must be between 12 and 20")
+		if v < 12 || v > 22 {
+			return fmt.Errorf("--challenge-difficulty must be between 12 and 22")
 		}
 		challenge["difficulty"] = v
 	}

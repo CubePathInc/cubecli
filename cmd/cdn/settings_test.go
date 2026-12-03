@@ -53,8 +53,8 @@ func TestZoneUpdateSettingsRejectsOutOfRange(t *testing.T) {
 	for _, args := range [][]string{
 		{"zone", "update", "z1", "--min-tls", "1.1"},
 		{"zone", "update", "z1", "--hsts-max-age", "60"},
-		{"zone", "update", "z1", "--challenge-ttl", "5"},
-		{"zone", "update", "z1", "--challenge-difficulty", "21"},
+		{"zone", "update", "z1", "--challenge-ttl", "4"},
+		{"zone", "update", "z1", "--challenge-difficulty", "23"},
 	} {
 		_, reqs, err := cmdtest.Run(t, NewCmd(), nil, args...)
 		if err == nil || len(reqs) != 0 {
