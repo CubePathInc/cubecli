@@ -446,6 +446,55 @@ func addMetricsCmd(parent *cobra.Command) {
 		metricsPopsCmd,
 		metricsFileExtensionsCmd,
 	)
+	addTopJA4Cmd(metricsCmd)
 	addWafMetricsCmds(metricsCmd)
 	parent.AddCommand(metricsCmd)
+}
+
+// addTopJA4Cmd wires `cdn metrics top-ja4 <zone_uuid>`.
+func addTopJA4Cmd(parent *cobra.Command) {
+	cmd := &cobra.Command{
+		Use:   "top-ja4 <zone_uuid>",
+		Short: "Show top TLS client fingerprints (JA4) by requests",
+		Long: `Show the most frequent JA4 TLS client fingerprints with a sample user agent.
+Needs the permission to see visitor data. A JA4 fingerprint is shared by every
+client built on the same TLS library, often millions of browsers: use it to
+spot a tool, not to identify one visitor.`,
+		Example: `  cubecli cdn metrics top-ja4 <zone_uuid> --minutes 1440 --limit 10`,
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client := cmdutil.GetClient(cmd)
+			minutes, _ := cmd.Flags().GetInt("minutes")
+			limit, _ := cmd.Flags().GetInt("limit")
+			s := output.NewSpinner("Fetching top JA4 fingerprints...")
+			s.Start()
+			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/top-ja4?minutes=%d&limit=%d", args[0], minutes, limit))
+			s.Stop()
+			if err != nil {
+				return err
+			}
+			if cmdutil.IsJSON(cmd) {
+				return output.PrintJSON(json.RawMessage(resp))
+			}
+			var r struct {
+				Data []struct {
+					JA4         string `json:"ja4"`
+					Requests    int64  `json:"requests"`
+					UserAgentEx string `json:"user_agent_sample"`
+				} `json:"data"`
+			}
+			if err := json.Unmarshal(resp, &r); err != nil {
+				return fmt.Errorf("failed to parse response: %w", err)
+			}
+			t := output.NewTable("Top JA4", []string{"JA4", "Requests", "User agent sample"})
+			for _, row := range r.Data {
+				t.AddRow(row.JA4, strconv.FormatInt(row.Requests, 10), row.UserAgentEx)
+			}
+			t.Render()
+			return nil
+		},
+	}
+	addMinutesFlag(cmd)
+	addLimitFlag(cmd)
+	parent.AddCommand(cmd)
 }

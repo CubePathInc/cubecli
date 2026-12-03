@@ -14,7 +14,7 @@ import (
 func addCacheCmd(parent *cobra.Command) {
 	cacheCmd := &cobra.Command{
 		Use:   "cache",
-		Short: "Purge the edge cache of a CDN zone",
+		Short: "Purge the edge cache of a CDN zone and see its limits",
 	}
 
 	purgeCmd := &cobra.Command{
@@ -122,7 +122,7 @@ purges the whole zone. Both the system and the custom domain are purged.`,
 		},
 	}
 
-	cacheCmd.AddCommand(purgeCmd, listCmd)
+	cacheCmd.AddCommand(purgeCmd, listCmd, newCacheLimitsCmd())
 	parent.AddCommand(cacheCmd)
 }
 
