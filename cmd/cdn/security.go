@@ -217,7 +217,7 @@ others the IP column is "-".`,
 	cmd.Flags().IntP("limit", "l", 50, "Events per page (1 to 200)")
 	cmd.Flags().String("cursor", "", "Continue from the cursor of a previous page")
 	cmd.Flags().Bool("all", false, "Follow the cursor and print up to 20 pages")
-	cmd.Flags().String("action", "", "blocked, rate_limited or challenged (challenged is left out by default)")
+	cmd.Flags().String("action", "", "blocked, rate_limited, challenged or monitored (challenged and monitored are left out by default; monitored = would have been acted on, bot protection log mode and monitor rules)")
 	cmd.Flags().String("reason", "", "Block reason, for example blocked_ip")
 	cmd.Flags().String("rule", "", "UUID of the rule that acted")
 	cmd.Flags().String("country", "", "Two letter country code")
@@ -246,9 +246,9 @@ func eventsQuery(cmd *cobra.Command, cursor string) (string, error) {
 	}
 	action, _ := cmd.Flags().GetString("action")
 	switch action {
-	case "", "blocked", "rate_limited", "challenged":
+	case "", "blocked", "rate_limited", "challenged", "monitored":
 	default:
-		return "", fmt.Errorf("--action must be blocked, rate_limited or challenged")
+		return "", fmt.Errorf("--action must be blocked, rate_limited, challenged or monitored")
 	}
 	for flag, key := range map[string]string{"action": "action", "reason": "reason", "rule": "rule_uuid", "client-ip": "client_ip", "path-prefix": "path_prefix", "request-id": "request_id"} {
 		if v, _ := cmd.Flags().GetString(flag); v != "" {

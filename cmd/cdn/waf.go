@@ -123,16 +123,44 @@ func addWAFCmd(parent *cobra.Command) {
 rate_limit, js_challenge, limit_download_speed, limit_connections,
 limit_bandwidth and bypass.
 
+Firewall rules take an action in --action: "block" (default), "challenge" (the
+JavaScript challenge) or "allow" (let the match through; not for firewall_ua):
+  --action '{"block_ips": ["198.51.100.0/24"], "action": "challenge"}'
+A challenge answers HTTP 503 to clients that cannot run JavaScript (APIs, apps,
+webhooks): except them with a bypass rule.
+
+Match conditions (--match) narrow any rule. They include path_pattern, ip_range,
+and ja4, a list of up to 100 JA4 TLS fingerprints (lowercase). One fingerprint is
+shared by every client built on the same TLS library, often millions of browsers:
+use it to target a tool, never alone to block "a user":
+  --match '{"ja4": ["t13d1516h2_8daaf6152771_02713d6af862"]}'
+
+rate_limit takes requests, period (1, 10, 60, 300, 600 or 3600 s), by (ip,
+ip_path, net, asn, country, ja4, header, cookie or query; header, cookie and query
+also need by_name), count_status (only count these status codes, for example
+[401, 403]), action (block or challenge) and mitigation_timeout (0, or 60 to
+86400 s of block after the limit is hit; 0 with challenge):
+  --action '{"requests": 20, "period": 60, "by": "ja4", "count_status": [401, 403], "action": "block", "mitigation_timeout": 600}'
+
+js_challenge also takes optional difficulty (12 to 22) and ttl (300 to 86400 s).
+
 A bypass rule lets the requests it matches skip protections. Its action lists
-what to skip, any of under_attack, managed_waf and rate_limit:
+what to skip, any of under_attack, managed_waf, rate_limit, bot_protection and
+reputation:
   --action '{"skip": ["under_attack"]}'
 It needs --match with conditions that narrow the traffic: not empty, not only a
 host and not the path /*. A zone holds up to 20 enabled bypass rules. Firewall
 rules (IP, country, ASN, user agent) still apply to bypassed requests.`,
 		Example: `  cubecli cdn waf create <zone_uuid> --name "API under attack" --type bypass \
     --action '{"skip": ["under_attack"]}' --match '{"path_pattern": "/api/*"}'
+  cubecli cdn waf create <zone_uuid> --name "Webhooks" --type bypass \
+    --action '{"skip": ["bot_protection", "reputation"]}' --match '{"path_pattern": "/hooks/*"}'
   cubecli cdn waf create <zone_uuid> --name "Office" --type bypass \
-    --action '{"skip": ["under_attack", "managed_waf", "rate_limit"]}' --match '{"ip_range": ["203.0.113.0/24"]}'`,
+    --action '{"skip": ["under_attack", "managed_waf", "rate_limit", "bot_protection", "reputation"]}' --match '{"ip_range": ["203.0.113.0/24"]}'
+  cubecli cdn waf create <zone_uuid> --name "Challenge a network" --type firewall_asn \
+    --action '{"block_asns": [64500], "action": "challenge"}'
+  cubecli cdn waf create <zone_uuid> --name "Login limit" --type rate_limit \
+    --action '{"requests": 10, "period": 60, "by": "ip", "count_status": [401], "action": "challenge"}' --match '{"path_pattern": "/login"}'`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := cmdutil.GetClient(cmd)

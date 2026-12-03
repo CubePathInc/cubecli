@@ -333,6 +333,11 @@ a route, BGP peer, load balancer or alert is the uuid too.
 | `cubecli cdn metrics waf\|waf-events <uuid>` | What the managed WAF (detection, log only) found |
 | `cubecli cdn events <uuid>` | Blocked, rate limited and challenged requests (30 days) |
 | `cubecli cdn under-attack on\|off\|status <uuid>` | JS challenge for a zone under attack (`on` stays on until `off`; `--duration 30m` sets an end, `--level 2\|3`; exceptions are `waf create --type bypass` rules) |
+| `cubecli cdn bot-protection <uuid> --mode off\|log\|challenge\|block [--ai-crawlers allow\|block]` | Bot protection of a zone (`log` only records; the challenge answers 503 to clients without JavaScript, except them with a bypass rule that skips `bot_protection`) |
+| `cubecli cdn security-level <uuid> --level off\|low\|medium\|high` | IP reputation level of a zone (except API clients with a bypass rule that skips `reputation`) |
+| `cubecli cdn security-top <uuid> --by reason\|rule\|ip\|asn\|country\|path\|user_agent\|pop\|ja4 [--minutes N --limit N]` | Security events grouped by one dimension |
+| `cubecli cdn cache limits <uuid>` | Read-only cache limits of a zone and their use |
+| `cubecli cdn metrics top-ja4 <uuid>` | Top JA4 TLS fingerprints (needs visitor data permission) |
 | `cubecli cdn plan list` | List available plans |
 | `cubecli cdn cache purge\|purges <uuid>` | Purge the edge cache and follow it |
 | `cubecli cdn token-auth enable\|disable\|rotate-secret\|sign-url` | Signed URLs |

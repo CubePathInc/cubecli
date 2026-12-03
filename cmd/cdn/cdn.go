@@ -402,6 +402,9 @@ func NewCmd() *cobra.Command {
 	addEventsCmd(cdnCmd)
 	addTokenAuthCmd(cdnCmd)
 	addUnderAttackCmd(cdnCmd)
+	addBotProtectionCmd(cdnCmd)
+	addSecurityLevelCmd(cdnCmd)
+	addSecurityTopCmd(cdnCmd)
 
 	return cdnCmd
 }
