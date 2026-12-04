@@ -129,6 +129,12 @@ JavaScript challenge) or "allow" (let the match through; not for firewall_ua):
 A challenge answers HTTP 503 to clients that cannot run JavaScript (APIs, apps,
 webhooks): except them with a bypass rule.
 
+In a firewall_ip or firewall_country rule, allow_ips and allow_countries mean only
+these: when the list is not empty, a client that is not on it gets a 403, and
+block_ips and block_countries win over the allow lists. In allow_countries, XX is a
+client of no known country (blocked unless XX is listed). An IPv6 client is not on a
+list of IPv4 addresses.
+
 Match conditions (--match) narrow any rule. They include path_pattern, ip_range,
 and ja4, a list of up to 100 JA4 TLS fingerprints (lowercase). One fingerprint is
 shared by every client built on the same TLS library, often millions of browsers:
@@ -151,7 +157,8 @@ reputation:
 It needs --match with conditions that narrow the traffic: not empty, not only a
 host and not the path /*. A zone holds up to 20 enabled bypass rules. Firewall
 rules (IP, country, ASN, user agent) still apply to bypassed requests.`,
-		Example: `  cubecli cdn waf create <zone_uuid> --name "API under attack" --type bypass \
+		Example: `  cubecli cdn waf create <zone_uuid> --name eu-only --type firewall_country --action '{"allow_countries":["ES","FR","XX"]}'
+  cubecli cdn waf create <zone_uuid> --name "API under attack" --type bypass \
     --action '{"skip": ["under_attack"]}' --match '{"path_pattern": "/api/*"}'
   cubecli cdn waf create <zone_uuid> --name "Webhooks" --type bypass \
     --action '{"skip": ["bot_protection", "reputation"]}' --match '{"path_pattern": "/hooks/*"}'
@@ -317,7 +324,7 @@ rules (IP, country, ASN, user agent) still apply to bypassed requests.`,
 	wafCreateCmd.Flags().StringP("name", "n", "", "Name of the WAF rule")
 	wafCreateCmd.Flags().StringP("type", "t", "", "WAF rule type (firewall_ip, firewall_country, firewall_asn, firewall_ua, rate_limit, js_challenge, limit_download_speed, limit_connections, limit_bandwidth, bypass)")
 	wafCreateCmd.Flags().IntP("priority", "p", 100, "Rule priority")
-	wafCreateCmd.Flags().StringP("action", "a", "", "Action configuration (JSON string)")
+	wafCreateCmd.Flags().StringP("action", "a", "", "Action configuration (JSON string); allow_ips and allow_countries mean only these")
 	wafCreateCmd.Flags().StringP("match", "m", "", "Match conditions (JSON string)")
 	wafCreateCmd.Flags().Bool("disabled", false, "Create rule in disabled state")
 	wafCreateCmd.MarkFlagRequired("name")
