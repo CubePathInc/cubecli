@@ -280,7 +280,8 @@ func showCmd() *cobra.Command {
 						PrivateIP  string `json:"private_ip"`
 					} `json:"nodes"`
 				} `json:"node_pools"`
-				CreatedAt string `json:"created_at"`
+				Credential *clusterCredential `json:"credential"`
+				CreatedAt  string             `json:"created_at"`
 			}
 			if err := json.Unmarshal(resp, &cluster); err != nil {
 				return fmt.Errorf("failed to parse response: %w", err)
@@ -310,6 +311,19 @@ func showCmd() *cobra.Command {
 			}
 			fmt.Printf("  Billing:      %s\n", cluster.BillingType)
 			fmt.Printf("  Created:      %s\n", cluster.CreatedAt)
+			if c := cluster.Credential; c != nil {
+				state := fmt.Sprintf("generation %d", c.Generation)
+				if c.Regenerating {
+					state += " (regenerating)"
+				}
+				fmt.Printf("  Kubeconfig:   %s\n", state)
+				if c.ExpiresAt != nil && *c.ExpiresAt != "" {
+					fmt.Printf("  Cert expires: %s\n", *c.ExpiresAt)
+				}
+				if c.LegacyValidUntil != nil && *c.LegacyValidUntil != "" {
+					fmt.Printf("  Legacy valid: until %s\n", *c.LegacyValidUntil)
+				}
+			}
 			fmt.Println()
 
 			for _, pool := range cluster.NodePools {
@@ -580,6 +594,7 @@ func kubeconfigCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringP("output", "o", "", "Save kubeconfig to file")
+	cmd.AddCommand(kubeconfigRegenerateCmd())
 	return cmd
 }
 

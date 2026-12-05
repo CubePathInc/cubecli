@@ -484,9 +484,17 @@ cubecli s3 events rule delete on-created-removed --bucket photos
 | `cubecli kubernetes versions\|plans` | Versions and plans |
 | `cubecli kubernetes list\|show\|create\|update\|delete` | Cluster management |
 | `cubecli kubernetes kubeconfig\|move\|loadbalancers <uuid>` | Access and placement |
+| `cubecli kubernetes kubeconfig regenerate <uuid> [--yes] [-o file]` | Issue a new kubeconfig and revoke the current one (see below) |
 | `cubecli kubernetes protection <uuid>` | Destruction protection |
 | `cubecli kubernetes metrics <uuid> [--node <name>]` | Cluster or node health metrics |
 | `cubecli kubernetes node-pool ...` / `addon ...` | Node pools and addons |
+
+`kubeconfig regenerate` issues a new client certificate and revokes the previous one within seconds: the kubeconfig you use today, and every tool or CI job that uses it, stops working, and the organization's owners, admins and members get a security email. Without `--yes` it asks you to type the cluster name. It waits (up to 5 minutes) until the new kubeconfig is active, then saves it to `-o <file>` (permissions 0600, also when the file exists) or prints it to stdout. If it fails, the previous kubeconfig is still valid. The API allows one regeneration per cluster every 10 minutes. `kubernetes show` prints the kubeconfig generation and certificate expiry.
+
+```bash
+cubecli kubernetes kubeconfig <uuid> -o kubeconfig.yaml               # download the current one
+cubecli kubernetes kubeconfig regenerate <uuid> -o kubeconfig.yaml    # rotate it
+```
 
 ### Managed Databases
 
