@@ -13,6 +13,7 @@ import (
 	"github.com/CubePathInc/cubecli/internal/api"
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
 	"github.com/CubePathInc/cubecli/internal/output"
+	"github.com/fatih/color"
 	"github.com/spf13/cobra"
 )
 
@@ -72,16 +73,17 @@ func runKubeconfigRegenerate(cmd *cobra.Command, args []string) error {
 	}
 
 	if !yes {
-		fmt.Printf("This issues a new kubeconfig for cluster %s and revokes the current one.\n", before.Name)
-		fmt.Println("The current kubeconfig, and every tool or CI job that uses it, stops working in seconds.")
-		fmt.Printf("Type the cluster name (%s) to confirm: ", before.Name)
+		// Messages go to stderr: without -o the kubeconfig itself is written to stdout.
+		fmt.Fprintf(os.Stderr, "This issues a new kubeconfig for cluster %s and revokes the current one.\n", before.Name)
+		fmt.Fprintln(os.Stderr, "The current kubeconfig, and every tool or CI job that uses it, stops working in seconds.")
+		fmt.Fprintf(os.Stderr, "Type the cluster name (%s) to confirm: ", before.Name)
 		scanner := bufio.NewScanner(os.Stdin)
 		answer := ""
 		if scanner.Scan() {
 			answer = strings.TrimSpace(scanner.Text())
 		}
 		if before.Name == "" || answer != before.Name {
-			fmt.Println("Cancelled: the name did not match.")
+			fmt.Fprintln(os.Stderr, "Cancelled: the name did not match.")
 			return nil
 		}
 	}
@@ -125,15 +127,15 @@ func runKubeconfigRegenerate(cmd *cobra.Command, args []string) error {
 		return output.PrintJSON(out)
 	}
 
-	output.PrintSuccess(fmt.Sprintf("Kubeconfig regenerated (generation %d). The previous kubeconfig no longer works.", cred.Generation))
+	printStderrSuccess(fmt.Sprintf("Kubeconfig regenerated (generation %d). The previous kubeconfig no longer works.", cred.Generation))
 	if cred.ExpiresAt != nil && *cred.ExpiresAt != "" {
-		fmt.Printf("  Expires: %s\n", *cred.ExpiresAt)
+		fmt.Fprintf(os.Stderr, "  Expires: %s\n", *cred.ExpiresAt)
 	}
 	if outputPath != "" {
 		if err := downloadKubeconfig(client, uuid, outputPath); err != nil {
 			return err
 		}
-		output.PrintSuccess(fmt.Sprintf("New kubeconfig saved to %s", outputPath))
+		printStderrSuccess(fmt.Sprintf("New kubeconfig saved to %s", outputPath))
 		return nil
 	}
 	body, err := client.Get("/kubernetes/" + uuid + "/kubeconfig")
@@ -212,12 +214,25 @@ func downloadKubeconfig(client *api.Client, uuid, path string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, []byte(kubeconfigText(body)), 0600); err != nil {
+	// An existing file keeps its mode on open: restrict it before the credential is written into it.
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+	if err != nil {
 		return fmt.Errorf("failed to write kubeconfig: %w", err)
 	}
-	// WriteFile keeps the mode of an existing file.
-	if err := os.Chmod(path, 0600); err != nil {
+	if err := f.Chmod(0600); err != nil {
+		f.Close()
 		return fmt.Errorf("failed to set permissions on kubeconfig: %w", err)
 	}
+	if _, err := f.WriteString(kubeconfigText(body)); err != nil {
+		f.Close()
+		return fmt.Errorf("failed to write kubeconfig: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("failed to write kubeconfig: %w", err)
+	}
 	return nil
+}
+
+func printStderrSuccess(msg string) {
+	color.New(color.FgGreen).Fprintf(os.Stderr, "✓ %s\n", msg)
 }

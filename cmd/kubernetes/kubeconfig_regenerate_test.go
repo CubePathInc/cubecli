@@ -72,8 +72,9 @@ func TestRegenerateYesWritesFile0600(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "generation 2") || !strings.Contains(out, "saved to") {
-		t.Fatalf("out %s", out)
+	// Progress and result lines go to stderr; stdout stays empty when the file is written.
+	if out != "" {
+		t.Fatalf("stdout %q", out)
 	}
 	got, _ := os.ReadFile(path)
 	if string(got) != kubeYAML {
@@ -90,8 +91,9 @@ func TestRegenerateYesWritesFile0600(t *testing.T) {
 func TestRegenerateStdoutWithoutOutput(t *testing.T) {
 	fastPoll(t)
 	out, _, err := cmdtest.Run(t, NewCmd(), regenServer([]string{credBefore, credDone}), "kubeconfig", "regenerate", "c1", "-y")
-	if err != nil || !strings.Contains(out, "kind: Config") {
-		t.Fatalf("err %v out %s", err, out)
+	// stdout carries only the kubeconfig, so `> file` gives a valid file.
+	if err != nil || out != kubeYAML {
+		t.Fatalf("err %v out %q", err, out)
 	}
 }
 
