@@ -139,9 +139,9 @@ func networkCmd() *cobra.Command {
 func consoleCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "console <vps_id>",
-		Short: "Open a VNC console session (valid for 5 minutes)",
-		Long: `Open a VNC console session on a running VPS. Connect a noVNC client to the
-WebSocket URL and use the ticket as the VNC password within 5 minutes.`,
+		Short: "Open a console session (valid for 5 minutes)",
+		Long: `Open a console session on a running VPS. Use the console from the CubePath
+panel (my.cubepath.com).`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			vpsID, err := parseVPSID(args[0])
@@ -165,17 +165,13 @@ WebSocket URL and use the ticket as the VNC password within 5 minutes.`,
 			var r struct {
 				WebsocketURL string `json:"websocket_url"`
 				SessionID    string `json:"session_id"`
-				VNCInfo      struct {
-					Ticket string `json:"ticket"`
-				} `json:"vnc_info"`
 			}
 			if err := json.Unmarshal(resp, &r); err != nil {
 				return fmt.Errorf("failed to parse response: %w", err)
 			}
-			t := output.NewTable("VNC Console", []string{"Field", "Value"})
+			t := output.NewTable("Console", []string{"Field", "Value"})
 			t.AddRow("WebSocket URL", r.WebsocketURL)
 			t.AddRow("Session", r.SessionID)
-			t.AddRow("Password", r.VNCInfo.Ticket)
 			t.Render()
 			return nil
 		},

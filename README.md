@@ -224,7 +224,7 @@ echo "Please add a dark theme" | cubecli feedback --topic dashboard
 | `cubecli vps move-project <id> --project <id>` | Move to another project |
 | `cubecli vps ssh-key add\|remove <id> <key_id>` | SSH keys of a VPS |
 | `cubecli vps network attach\|detach <id>` | Private network |
-| `cubecli vps console <id>` | VNC console session |
+| `cubecli vps console <id>` | Console session (use it from the CubePath panel) |
 | `cubecli availability-group list\|show\|create\|delete\|add-vps\|remove-vps\|move-project` | Availability groups |
 
 VPS snapshots are permanent copies of a VPS disk, taken directly from the server (backups do not need to be enabled) or converted from a completed backup. They do not expire with the backup retention, survive the source VPS and are billed per GB actually stored per month (compressed, never more than the full disk) until deleted; `snapshot list` and `snapshot get` show the disk and the stored size (`-` and an "up to" cost, the full disk, until the snapshot is available). Deploy one in any location on a plan with at least the same disk:
