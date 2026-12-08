@@ -287,7 +287,7 @@ a route, BGP peer, load balancer or alert is the uuid too.
 | `cubecli ddos-mitigation profile show\|update\|delete <ip>` | Protection profile of an IP |
 | `cubecli ddos-mitigation profile countries\|asns\|prefix-lists <ip>` | Filters of a profile (`set-*` to replace) |
 | `cubecli ddos-mitigation rule list\|create\|delete\|delete-matching` | Edge firewall rules |
-| `cubecli ddos-mitigation prefix-list list\|create\|delete\|entries\|add-entry\|remove-entry` | Prefix lists |
+| `cubecli ddos-mitigation prefix-list list\|create\|delete\|entries\|add-entry\|remove-entry` | Prefix lists (the same lists as `cubecli lists`) |
 | `cubecli ddos-mitigation countries\|asns` | Geo and ASN catalogs |
 | `cubecli ddos-mitigation traffic protected-ips\|capture\|stats` | Traffic seen at the edge |
 
@@ -318,6 +318,30 @@ a route, BGP peer, load balancer or alert is the uuid too.
 | `cubecli lb plan list` | List available plans |
 | `cubecli lb target add-batch <uuid> <listener>` | Add up to 50 targets at once |
 | `cubecli lb protection\|move-project <uuid>` | Protection and project moves |
+
+### Managed Lists
+
+IP and CIDR lists of your organization, used by CDN firewall rules and DDoS protection profiles. Countries and ASNs are chosen directly in the rules. Alias: `cubecli list`.
+
+| Command | Description |
+|---|---|
+| `cubecli lists list [--kind ip] [-q name]` | Your lists and the CubePath ones (`cp-*`) |
+| `cubecli lists show <uuid>` | A list and where it is used (CDN rules, DDoS profiles) |
+| `cubecli lists create <name> [values...]` | Create a list, optionally with its first entries (`--file ips.txt` or `-` for stdin, `-d` description) |
+| `cubecli lists update <uuid>` | Rename (`--name`) or change the description (`--description`) |
+| `cubecli lists delete <uuid>` | Delete a list that nothing uses (`--force` skips the confirmation) |
+| `cubecli lists items list <uuid>` | Entries, paged (`--limit`, `--offset`, `-q` prefix) |
+| `cubecli lists items add <uuid> [values...]` | Add IPs or prefixes from arguments and/or `--file` (`-` for stdin) |
+| `cubecli lists items remove <uuid> [values...]` | Remove entries; nothing is removed if one is not in the list |
+| `cubecli lists items replace <uuid> [values...]` | Make the entries exactly the given ones (no values empties it) |
+
+In a `--file`, one value per line; blank lines and `#` lines are skipped and `value # comment` stores a comment.
+
+```bash
+cubecli lists create scanners --file ips.txt -d "Known scanners"
+cubecli lists items add <uuid> 203.0.113.7 198.51.100.0/24
+cubecli lists items remove <uuid> --file gone.txt
+```
 
 ### CDN
 

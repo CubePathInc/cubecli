@@ -142,6 +142,11 @@ func (c *Client) Delete(path string) (json.RawMessage, error) {
 	return c.doRequest(http.MethodDelete, path, nil)
 }
 
+// DeleteWithBody sends a DELETE with a JSON body (e.g. removing a batch of entries).
+func (c *Client) DeleteWithBody(path string, body interface{}) (json.RawMessage, error) {
+	return c.doRequest(http.MethodDelete, path, body)
+}
+
 // PostFile uploads one file as multipart/form-data under the form field `field`.
 func (c *Client) PostFile(path, field, fileName string, content []byte) (json.RawMessage, error) {
 	var buf bytes.Buffer

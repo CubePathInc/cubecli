@@ -1,6 +1,7 @@
 package api
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -94,5 +95,21 @@ func TestErrorKeepsRetryAfter(t *testing.T) {
 	apiErr, ok := err.(*APIError)
 	if !ok || apiErr.StatusCode != 429 || apiErr.RetryAfter != "1800" || apiErr.Detail != "Too many requests" {
 		t.Fatalf("got %#v", err)
+	}
+}
+
+func TestDeleteWithBodySendsTheBody(t *testing.T) {
+	var method, body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		method, body = r.Method, string(b)
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	if _, err := NewClient(srv.URL, "tok").DeleteWithBody("/x", map[string]interface{}{"values": []string{"a"}}); err != nil {
+		t.Fatal(err)
+	}
+	if method != http.MethodDelete || body != `{"values":["a"]}` {
+		t.Fatalf("got %s %s", method, body)
 	}
 }

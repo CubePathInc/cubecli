@@ -18,6 +18,7 @@ import (
 	"github.com/CubePathInc/cubecli/cmd/floatingip"
 	"github.com/CubePathInc/cubecli/cmd/kubernetes"
 	"github.com/CubePathInc/cubecli/cmd/lb"
+	"github.com/CubePathInc/cubecli/cmd/lists"
 	"github.com/CubePathInc/cubecli/cmd/location"
 	"github.com/CubePathInc/cubecli/cmd/manageddatabase"
 	mcpcmd "github.com/CubePathInc/cubecli/cmd/mcp"
@@ -119,6 +120,7 @@ func init() {
 		firewall.NewCmd(),
 		dns.NewCmd(),
 		lb.NewCmd(),
+		lists.NewCmd(),
 		cdn.NewCmd(),
 		kubernetes.NewCmd(),
 		objectstorage.NewCmd(),

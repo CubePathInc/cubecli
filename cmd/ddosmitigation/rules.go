@@ -190,6 +190,11 @@ func prefixListCmd() *cobra.Command {
 	plCmd := &cobra.Command{
 		Use:   "prefix-list",
 		Short: "Manage prefix lists used by protection profiles (max 3, 100 entries each)",
+		Long: `Manage the IP prefix lists used by protection profiles.
+
+These are the same lists as "cubecli lists" (Managed Lists): a list made here shows
+up there and the other way round. "cubecli lists" also handles bulk changes from
+a file and shows where a list is used.`,
 	}
 
 	listCmd := &cobra.Command{
