@@ -40,6 +40,7 @@ func renderImport(resp json.RawMessage) error {
 		output.PrintWarning(e)
 	}
 	output.PrintSuccess(fmt.Sprintf("%d records imported, %d skipped", r.Imported, r.Skipped))
+	printOwnershipTXT(resp)
 	return nil
 }
 

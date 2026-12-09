@@ -50,7 +50,7 @@ func NewCmd() *cobra.Command {
 				UUID        string   `json:"uuid"`
 				Domain      string   `json:"domain"`
 				Status      string   `json:"status"`
-				Records     int      `json:"records"`
+				Records     int      `json:"records_count"`
 				Nameservers []string `json:"nameservers"`
 			}
 			if err := json.Unmarshal(resp, &zones); err != nil {
@@ -95,7 +95,7 @@ func NewCmd() *cobra.Command {
 				UUID        string   `json:"uuid"`
 				Domain      string   `json:"domain"`
 				Status      string   `json:"status"`
-				Records     int      `json:"records"`
+				Records     int      `json:"records_count"`
 				Nameservers []string `json:"nameservers"`
 			}
 			if err := json.Unmarshal(resp, &zone); err != nil {
@@ -109,6 +109,7 @@ func NewCmd() *cobra.Command {
 			t.AddRow("Records", strconv.Itoa(zone.Records))
 			t.AddRow("Nameservers", strings.Join(zone.Nameservers, ", "))
 			t.Render()
+			printOwnershipTXT(resp)
 			return nil
 		},
 	}
@@ -148,6 +149,7 @@ func NewCmd() *cobra.Command {
 			}
 
 			output.PrintSuccess("DNS zone created successfully")
+			printOwnershipTXT(resp)
 			return nil
 		},
 	}
@@ -202,7 +204,6 @@ func NewCmd() *cobra.Command {
 
 			var result struct {
 				Verified    bool   `json:"verified"`
-				Message     string `json:"message"`
 				NextCheckAt string `json:"next_check_at"`
 			}
 			if err := json.Unmarshal(resp, &result); err != nil {
@@ -211,7 +212,7 @@ func NewCmd() *cobra.Command {
 
 			t := output.NewTable("Zone Verification", []string{"Field", "Value"})
 			t.AddRow("Verified", strconv.FormatBool(result.Verified))
-			t.AddRow("Message", result.Message)
+			t.AddRow("Message", verifyMessage(resp))
 			if result.NextCheckAt != "" {
 				t.AddRow("Next Check At", result.NextCheckAt)
 			}
