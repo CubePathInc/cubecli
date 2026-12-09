@@ -28,7 +28,7 @@ func notificatorCmd() *cobra.Command {
 	nCmd := &cobra.Command{
 		Use:     "notificator",
 		Aliases: []string{"channel"},
-		Short:   "Manage alert notification channels (Slack, Discord, email; max 5)",
+		Short:   "Manage alert notification channels (Slack, Discord, email)",
 	}
 
 	listCmd := &cobra.Command{

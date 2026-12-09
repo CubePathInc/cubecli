@@ -296,7 +296,7 @@ func createCmd() *cobra.Command {
 	cmd.Flags().Float64("threshold", 0, "Threshold value")
 	cmd.Flags().Int("duration", 300, "Seconds the condition must hold before firing (60-3600)")
 	cmd.Flags().Int("cooldown", 600, "Seconds between repeated notifications (60-86400)")
-	cmd.Flags().StringSlice("notify", nil, "Notificator id to notify (repeatable, 1-10)")
+	cmd.Flags().StringSlice("notify", nil, "Notificator id to notify (repeatable)")
 	_ = cmd.MarkFlagRequired("project")
 	_ = cmd.MarkFlagRequired("name")
 	_ = cmd.MarkFlagRequired("target")
