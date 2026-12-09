@@ -38,7 +38,6 @@ func TestRoutesTakeUUID(t *testing.T) {
 		{[]string{"network", "detach", "%s", "--force"}, http.MethodDelete, "/baremetal/%s/network"},
 		{[]string{"protection", "%s", "--enable"}, http.MethodPost, "/baremetal/%s/protection"},
 		{[]string{"move-project", "%s", "--project", "7"}, http.MethodPost, "/baremetal/%s/move-project"},
-		{[]string{"kvm", "%s"}, http.MethodGet, "/baremetal/%s/kvm"},
 		{[]string{"os", "%s"}, http.MethodGet, "/baremetal/os/%s"},
 	}
 	for _, typed := range []string{testUUID, strings.ToUpper(testUUID)} {
@@ -62,10 +61,10 @@ func TestRoutesTakeUUID(t *testing.T) {
 
 // A server number, or anything that is not a uuid, is refused before any request.
 func TestInvalidReferenceSendsNothing(t *testing.T) {
-	for _, bad := range []string{"9", "009", "abc", "x-1", "9/kvm", "3f2504e04f8941d39a0c0305e82c3301", "3f2504e0-4f89-41d3-9a0c-0305e82c33zz"} {
+	for _, bad := range []string{"9", "009", "abc", "x-1", "9/ipmi", "3f2504e04f8941d39a0c0305e82c3301", "3f2504e0-4f89-41d3-9a0c-0305e82c33zz"} {
 		for _, args := range [][]string{
 			{"show", bad}, {"sensors", bad}, {"rescue", bad}, {"power", "start", bad},
-			{"monitoring", "status", bad}, {"reinstall", "status", bad}, {"protection", bad, "--enable"}, {"kvm", bad},
+			{"monitoring", "status", bad}, {"reinstall", "status", bad}, {"protection", bad, "--enable"}, {"ipmi", bad},
 			{"ssh-key", "add", bad, "12"}, {"update", bad, "--hostname", "h"},
 		} {
 			_, reqs, err := cmdtest.Run(t, NewCmd(), nil, args...)

@@ -12,14 +12,13 @@ import (
 )
 
 // addManageCmds adds protection, project moves, SSH keys, the private
-// network, the KVM console and the OS catalog of a server.
+// network and the OS catalog of a server.
 func addManageCmds(parent *cobra.Command) {
 	parent.AddCommand(
 		cmdutil.ProtectionCmd("uuid", "Baremetal", bmref.Path("/baremetal/%s/protection")),
 		cmdutil.MoveProjectCmd("uuid", "baremetal server", bmref.Path("/baremetal/%s/move-project")),
 		sshKeyCmd(),
 		networkCmd(),
-		kvmCmd(),
 		osCmd(),
 	)
 }
@@ -128,52 +127,6 @@ automatically; restart the server to apply the change.`,
 
 	netCmd.AddCommand(attachCmd, detachCmd)
 	return netCmd
-}
-
-func kvmCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "kvm <uuid>",
-		Short: "Show the KVM console URL and credentials of a server",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			bmID, err := bmref.Parse(args[0])
-			if err != nil {
-				return err
-			}
-			client := cmdutil.GetClient(cmd)
-
-			s := output.NewSpinner("Fetching KVM access...")
-			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/baremetal/%s/kvm", bmID))
-			s.Stop()
-			if err != nil {
-				return err
-			}
-
-			if cmdutil.IsJSON(cmd) {
-				return output.PrintJSON(json.RawMessage(resp))
-			}
-
-			var k struct {
-				URL      string  `json:"url"`
-				Username string  `json:"username"`
-				Password *string `json:"password"`
-			}
-			if err := json.Unmarshal(resp, &k); err != nil {
-				return fmt.Errorf("failed to parse response: %w", err)
-			}
-			password := "not set yet"
-			if k.Password != nil {
-				password = *k.Password
-			}
-			t := output.NewTable("KVM Console", []string{"Field", "Value"})
-			t.AddRow("URL", k.URL)
-			t.AddRow("Username", k.Username)
-			t.AddRow("Password", password)
-			t.Render()
-			return nil
-		},
-	}
 }
 
 func osCmd() *cobra.Command {

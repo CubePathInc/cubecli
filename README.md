@@ -258,10 +258,9 @@ a route, BGP peer, load balancer or alert is the uuid too.
 | `cubecli baremetal monitoring enable\|disable\|status <uuid>` | Monitoring |
 | `cubecli baremetal rescue <uuid>` | Boot into rescue mode |
 | `cubecli baremetal reset-bmc <uuid>` | Reset the BMC |
-| `cubecli baremetal ipmi <uuid>` | Create IPMI proxy session |
+| `cubecli baremetal ipmi <uuid>` | Open the remote console (IPMI or KVM) with a temporary username and password |
 | `cubecli baremetal model list` | List available models |
 | `cubecli baremetal os <uuid>` | Installable OS and disk layouts |
-| `cubecli baremetal kvm <uuid>` | KVM console URL and credentials |
 | `cubecli baremetal protection\|move-project <uuid>` | Protection and project moves |
 | `cubecli baremetal ssh-key add\|remove <uuid> <key_id>` | SSH keys of a server |
 | `cubecli baremetal network attach\|detach <uuid>` | Private network |

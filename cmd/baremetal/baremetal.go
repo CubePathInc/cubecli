@@ -531,7 +531,7 @@ of "cubecli baremetal list" (8-4-4-4-12 hex). Server numbers are not accepted.`,
 
 	baremetalIPMICmd := &cobra.Command{
 		Use:   "ipmi <uuid>",
-		Short: "Create an IPMI proxy session",
+		Short: "Open the remote console (IPMI or KVM) with a temporary username and password",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := cmdutil.GetClient(cmd)

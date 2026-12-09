@@ -21,7 +21,6 @@ func TestManageRoutes(t *testing.T) {
 		{[]string{"network", "detach", testUUID, "--force"}, http.MethodDelete, "/baremetal/" + testUUID + "/network", ""},
 		{[]string{"protection", testUUID, "--enable"}, http.MethodPost, "/baremetal/" + testUUID + "/protection", `{"enabled":true}`},
 		{[]string{"move-project", testUUID, "--project", "7"}, http.MethodPost, "/baremetal/" + testUUID + "/move-project", `{"project_id":7}`},
-		{[]string{"kvm", testUUID}, http.MethodGet, "/baremetal/" + testUUID + "/kvm", ""},
 	}
 	for _, c := range cases {
 		_, reqs, err := cmdtest.Run(t, NewCmd(), nil, c.args...)
