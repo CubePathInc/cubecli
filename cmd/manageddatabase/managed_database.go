@@ -17,20 +17,23 @@ func NewCmd() *cobra.Command {
 	mdbCmd := &cobra.Command{
 		Use:     "managed-database",
 		Aliases: []string{"mdb", "dbaas"},
-		Short:   "Manage managed databases (MySQL, PostgreSQL, Valkey)",
-		Long: `Manage CubePath Managed Databases (MySQL, PostgreSQL and Valkey; the versions
-each engine offers are listed by 'managed-database plans'). Each node is a
-dedicated server reached over TLS at
-<id>.cubemdb.io; plans are sized and priced per node. With 3 nodes (high
-availability, automatic failover) <id>.cubemdb.io always answers on the primary
-and <id>-ro.cubemdb.io on the replicas. Daily backups are always on: you
-choose their hour (UTC) and how long they are kept.
+		Short:   "Manage managed databases (MySQL, PostgreSQL, Valkey, ClickHouse, Apache Kafka)",
+		Long: `Manage CubePath Managed Databases. The engines, their versions and what each
+one supports are listed by 'managed-database engines'. Each node is a
+dedicated server reached over TLS; plans are sized and priced per node. With 3
+nodes MySQL, PostgreSQL and Valkey have high availability with automatic
+failover: <id>.cubemdb.io always answers on the primary and
+<id>-ro.cubemdb.io on the replicas. 'managed-database credentials' lists every
+address of a database. Daily backups are always on: you choose their hour (UTC)
+and how long they are kept, and 'managed-database restore' brings them back
+into a new database.
 
 Provisioning and every change (scale, configuration, credential rotation) run
 in the background: check progress with 'managed-database show'.`,
 	}
 
 	mdbCmd.AddCommand(
+		enginesCmd(),
 		plansCmd(),
 		listCmd(),
 		showCmd(),
@@ -46,6 +49,10 @@ in the background: check progress with 'managed-database show'.`,
 		metricsCmd(),
 		databaseCmd(),
 		userCmd(),
+		topicCmd(),
+		aclCmd(),
+		backupCmd(),
+		restoreCmd(),
 	)
 
 	return mdbCmd
@@ -116,7 +123,7 @@ func plansCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringP("engine", "e", "", "Filter by engine (mysql, postgresql, valkey)")
+	cmd.Flags().StringP("engine", "e", "", "Filter by engine (see 'managed-database engines')")
 	return cmd
 }
 
@@ -144,20 +151,21 @@ func (s summary) endpoint() string {
 
 // health is what the engine reports about itself (null until measured).
 type health struct {
-	Up          bool   `json:"up"`
-	Role        string `json:"role"`
-	Version     string `json:"version"`
-	Connections int    `json:"connections"`
-	MaxConns    int    `json:"max_connections"`
-	LatencyMS   int    `json:"latency_ms"`
-	ErrorKind   string `json:"error_kind"`
-	NodesTotal  int    `json:"nodes_total"`
-	NodesUp     int    `json:"nodes_up"`
+	Up          bool            `json:"up"`
+	Role        string          `json:"role"`
+	Version     string          `json:"version"`
+	Connections *int            `json:"connections"`
+	MaxConns    *int            `json:"max_connections"`
+	LatencyMS   int             `json:"latency_ms"`
+	ErrorKind   string          `json:"error_kind"`
+	NodesTotal  json.RawMessage `json:"nodes_total"`
+	NodesUp     json.RawMessage `json:"nodes_up"`
 }
 
 // node is one server of the database as the detail lists it.
 type node struct {
 	Ordinal          int      `json:"ordinal"`
+	Version          string   `json:"version"`
 	Status           string   `json:"status"`
 	Role             string   `json:"role"`
 	Up               *bool    `json:"up"`
@@ -178,6 +186,13 @@ func (n node) state() string {
 		return n.ReplicationState
 	}
 	return "up"
+}
+
+func orDash(v string) string {
+	if v == "" {
+		return "-"
+	}
+	return v
 }
 
 func (n node) lag() string {
@@ -203,12 +218,14 @@ type detail struct {
 	Location struct {
 		LocationName string `json:"location_name"`
 	} `json:"location"`
-	BackupHourUTC       *int    `json:"backup_hour_utc"`
-	BackupRetentionDays int     `json:"backup_retention_days"`
-	BillingType         string  `json:"billing_type"`
-	UpdatedAt           string  `json:"updated_at"`
-	Health              *health `json:"health"`
-	MetricsAvailable    *bool   `json:"metrics_available"`
+	AllowedCIDRs        []string       `json:"allowed_cidrs"`
+	RestoreReport       *restoreReport `json:"restore_report"`
+	BackupHourUTC       *int           `json:"backup_hour_utc"`
+	BackupRetentionDays int            `json:"backup_retention_days"`
+	BillingType         string         `json:"billing_type"`
+	UpdatedAt           string         `json:"updated_at"`
+	Health              *health        `json:"health"`
+	MetricsAvailable    *bool          `json:"metrics_available"`
 }
 
 func (d detail) backupSummary() string {
@@ -226,15 +243,44 @@ func (d detail) healthSummary() string {
 	if h == nil {
 		return "not measured yet"
 	}
-	nodes := fmt.Sprintf("%d/%d nodes up", h.NodesUp, h.NodesTotal)
+	var parts []string
+	if h.Up {
+		parts = append(parts, "up")
+	}
+	if h.Role != "" {
+		parts = append(parts, h.Role)
+	}
+	if h.Connections != nil {
+		if h.MaxConns != nil {
+			parts = append(parts, fmt.Sprintf("%d/%d connections", *h.Connections, *h.MaxConns))
+		} else {
+			parts = append(parts, fmt.Sprintf("%d connections", *h.Connections))
+		}
+	}
+	if h.Up {
+		parts = append(parts, fmt.Sprintf("%d ms", h.LatencyMS))
+	}
+	// ClickHouse and Kafka do not say which server is down: no node counts.
+	if total, up := nodeCount(h.NodesTotal), nodeCount(h.NodesUp); total != "" && up != "" {
+		parts = append(parts, fmt.Sprintf("%s/%s nodes up", up, total))
+	}
 	if !h.Up {
 		reason := h.ErrorKind
 		if reason == "" {
 			reason = "unreachable"
 		}
-		return fmt.Sprintf("down (%s), %s", reason, nodes)
+		return strings.Join(append([]string{fmt.Sprintf("down (%s)", reason)}, parts...), ", ")
 	}
-	return fmt.Sprintf("up, %s, %d/%d connections, %d ms, %s", h.Role, h.Connections, h.MaxConns, h.LatencyMS, nodes)
+	return strings.Join(parts, ", ")
+}
+
+// nodeCount reads a node count that is a number, a text or null ("" for null).
+func nodeCount(raw json.RawMessage) string {
+	text := strings.Trim(strings.TrimSpace(string(raw)), `"`)
+	if text == "null" {
+		return ""
+	}
+	return text
 }
 
 // --- list ---
@@ -338,18 +384,22 @@ func showCmd() *cobra.Command {
 			info.AddRow("Protected", cmdutil.YesNo(md.Protected))
 			info.AddRow("Updated", md.UpdatedAt)
 			info.AddRow("Health", md.healthSummary())
+			if md.AllowedCIDRs != nil {
+				info.AddRow("Allowed networks", strings.Join(md.AllowedCIDRs, ", "))
+			} else {
+				info.AddRow("Allowed networks", "any address")
+			}
 			info.Render()
 
 			if len(md.Nodes) > 1 {
-				nodes := output.NewTable("Nodes", []string{"Node", "Role", "State", "Lag"})
+				nodes := output.NewTable("Nodes", []string{"Node", "Role", "Version", "State", "Lag"})
 				for _, n := range md.Nodes {
-					role := n.Role
-					if role == "" {
-						role = "-"
-					}
-					nodes.AddRow(fmt.Sprintf("n%d", n.Ordinal), role, n.state(), n.lag())
+					nodes.AddRow(fmt.Sprintf("n%d", n.Ordinal), orDash(n.Role), orDash(n.Version), n.state(), n.lag())
 				}
 				nodes.Render()
+			}
+			if md.RestoreReport != nil {
+				md.RestoreReport.render()
 			}
 			return nil
 		},
@@ -365,19 +415,23 @@ func createCmd() *cobra.Command {
 		Long: `Create a managed database. The plan decides the location and the size of
 each node; see 'managed-database plans'. Provisioning takes several minutes.
 
+--engine is one of the engines listed by 'managed-database engines'.
 --version is one of the versions of the plan's engine, listed by
 'managed-database plans' (the newest first); the version never changes after
 creation. --replicas 3 creates a high
 availability database (3 nodes in different hypervisors, automatic failover,
 a read endpoint); each node is billed at the price of the plan, and the plan
-must allow it (see Max Replicas in 'managed-database plans'). Backups are always on: pick the hour
+must allow it (see Max Replicas in 'managed-database plans'). --allowed-cidrs
+limits the networks that can connect (up to 32, public addresses only);
+without it the database accepts connections from any address. Backups are always on: pick the hour
 (UTC, 0-23) of the daily backup with --backup-hour (an hour is chosen for you
 if omitted) and how many days they are kept with --backup-retention (1-30).`,
 		Example: `  cubecli mdb create --name app-db --engine mysql --version 9.7 --plan <plan_uuid> --project 12
   cubecli mdb create --name app-db --engine mysql --version 8.4 --plan <plan_uuid> --project 12 --backup-hour 3 --backup-retention 14
   cubecli mdb create --name app-db --engine mysql --version 9.7 --plan <plan_uuid> --project 12 --replicas 3
   cubecli mdb create --name app-pg --engine postgresql --version 18 --plan <plan_uuid> --project 12
-  cubecli mdb create --name app-cache --engine valkey --version 8.1 --plan <plan_uuid> --project 12`,
+  cubecli mdb create --name app-cache --engine valkey --version 8.1 --plan <plan_uuid> --project 12
+  cubecli mdb create --name app-db --engine mysql --version 9.7 --plan <plan_uuid> --project 12 --allowed-cidrs 203.0.113.0/24,198.51.100.7/32`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := cmdutil.GetClient(cmd)
 
@@ -403,6 +457,9 @@ if omitted) and how many days they are kept with --backup-retention (1-30).`,
 			}
 			if backup := backupBody(cmd); len(backup) > 0 {
 				body["backup"] = backup
+			}
+			if cidrs, _ := cmd.Flags().GetStringSlice("allowed-cidrs"); len(cidrs) > 0 {
+				body["allowed_cidrs"] = cidrs
 			}
 
 			s := output.NewSpinner("Creating managed database...")
@@ -430,12 +487,13 @@ if omitted) and how many days they are kept with --backup-retention (1-30).`,
 		},
 	}
 	cmd.Flags().StringP("name", "n", "", "Name (lowercase letters, digits and hyphens)")
-	cmd.Flags().StringP("engine", "e", "", "Engine: mysql, postgresql or valkey")
+	cmd.Flags().StringP("engine", "e", "", "Engine (see 'managed-database engines')")
 	cmd.Flags().String("version", "", "Engine version, one of the plan's versions (see 'managed-database plans')")
 	cmd.Flags().String("plan", "", "Plan UUID (see 'managed-database plans')")
 	cmd.Flags().IntP("project", "p", 0, "Project ID")
 	cmd.Flags().Int("replicas", 1, "Number of nodes: 1, or 3 for high availability with automatic failover")
 	cmd.Flags().String("topology", "", "Topology (defaults per engine)")
+	cmd.Flags().StringSlice("allowed-cidrs", nil, "Networks allowed to connect, separated by commas (default: any address)")
 	addBackupFlags(cmd, "Hour (UTC, 0-23) of the daily backup (default: chosen for you)", "Days the backups are kept (1-30, default 7)")
 	_ = cmd.MarkFlagRequired("name")
 	_ = cmd.MarkFlagRequired("engine")
@@ -450,8 +508,11 @@ if omitted) and how many days they are kept with --backup-retention (1-30).`,
 func updateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "update <md_uuid>",
-		Short: "Update a managed database's name, label or backup hour and retention",
-		Args:  cobra.ExactArgs(1),
+		Short: "Update a managed database's name, label, allowed networks or backup hour and retention",
+		Long: `Update a managed database. --allowed-cidrs replaces the networks allowed to
+connect (up to 32, public addresses only); --any-address removes the limit so
+every address can connect again.`,
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := cmdutil.GetClient(cmd)
 
@@ -467,8 +528,20 @@ func updateCmd() *cobra.Command {
 			if backup := backupBody(cmd); len(backup) > 0 {
 				body["backup"] = backup
 			}
+			cidrs, _ := cmd.Flags().GetStringSlice("allowed-cidrs")
+			anyAddress, _ := cmd.Flags().GetBool("any-address")
+			switch {
+			case len(cidrs) > 0 && anyAddress:
+				return fmt.Errorf("--allowed-cidrs and --any-address cannot go together")
+			case len(cidrs) > 0:
+				body["allowed_cidrs"] = cidrs
+			case anyAddress:
+				body["allowed_cidrs"] = nil
+			case cmd.Flags().Changed("allowed-cidrs"):
+				return fmt.Errorf("--allowed-cidrs needs at least one network; use --any-address to allow every address")
+			}
 			if len(body) == 0 {
-				return fmt.Errorf("at least one of --name, --label, --backup-hour or --backup-retention must be specified")
+				return fmt.Errorf("at least one of --name, --label, --allowed-cidrs, --any-address, --backup-hour or --backup-retention must be specified")
 			}
 
 			s := output.NewSpinner("Updating managed database...")
@@ -488,6 +561,8 @@ func updateCmd() *cobra.Command {
 	}
 	cmd.Flags().StringP("name", "n", "", "New name")
 	cmd.Flags().String("label", "", "New label")
+	cmd.Flags().StringSlice("allowed-cidrs", nil, "Networks allowed to connect, separated by commas (replaces the current ones)")
+	cmd.Flags().Bool("any-address", false, "Allow connections from any address again")
 	addBackupFlags(cmd, "New hour (UTC, 0-23) of the daily backup", "New number of days the backups are kept (1-30)")
 	return cmd
 }
@@ -554,7 +629,10 @@ func scaleCmd() *cobra.Command {
 		Long: `Go from 1 node to 3 (high availability: two nodes are added and seeded from
 the primary while the database stays available) or from 3 to 1, or move to
 another plan of the same engine and location (rolling with 3 nodes, a short
-outage with 1). Each node is billed at the price of the plan.`,
+outage with 1). Each node is billed at the price of the plan.
+
+In Apache Kafka, going down in nodes leaves every topic with a single copy of
+its data: the API asks you to confirm it with --confirm-data-redundancy-loss.`,
 		Args: cobra.ExactArgs(1),
 		Example: `  cubecli mdb scale <md_uuid> --replicas 3
   cubecli mdb scale <md_uuid> --replicas 1
@@ -572,6 +650,9 @@ outage with 1). Each node is billed at the price of the plan.`,
 			}
 			if len(body) != 1 {
 				return fmt.Errorf("exactly one of --replicas or --plan is required")
+			}
+			if confirm, _ := cmd.Flags().GetBool("confirm-data-redundancy-loss"); confirm {
+				body["confirm_data_redundancy_loss"] = true
 			}
 
 			s := output.NewSpinner("Scaling managed database...")
@@ -591,6 +672,7 @@ outage with 1). Each node is billed at the price of the plan.`,
 	}
 	cmd.Flags().Int("replicas", 0, "New number of nodes: 1 or 3")
 	cmd.Flags().String("plan", "", "UUID of the new plan (same engine and location)")
+	cmd.Flags().Bool("confirm-data-redundancy-loss", false, "Confirm that going down in nodes leaves the topics with a single copy (Apache Kafka)")
 	return cmd
 }
 
@@ -617,12 +699,21 @@ func credentialsCmd() *cobra.Command {
 			}
 
 			var c struct {
-				Host     string `json:"host"`
-				ReadHost string `json:"read_host"`
-				Port     int    `json:"port"`
-				Username string `json:"username"`
-				Password string `json:"password"`
-				URI      string `json:"uri"`
+				Host      string `json:"host"`
+				ReadHost  string `json:"read_host"`
+				Port      int    `json:"port"`
+				Username  string `json:"username"`
+				Password  string `json:"password"`
+				URI       string `json:"uri"`
+				Endpoints []struct {
+					Name     string `json:"name"`
+					Role     string `json:"role"`
+					Protocol string `json:"protocol"`
+					Host     string `json:"host"`
+					Port     int    `json:"port"`
+					TLS      bool   `json:"tls"`
+				} `json:"endpoints"`
+				ConnectionOptions map[string]string `json:"connection_options"`
 			}
 			if err := json.Unmarshal(resp, &c); err != nil {
 				return fmt.Errorf("failed to parse response: %w", err)
@@ -638,6 +729,26 @@ func credentialsCmd() *cobra.Command {
 			t.AddRow("Password", c.Password)
 			t.AddRow("URI", c.URI)
 			t.Render()
+
+			if len(c.Endpoints) > 0 {
+				e := output.NewTable("Endpoints", []string{"Name", "Role", "Protocol", "Host", "Port", "TLS"})
+				for _, ep := range c.Endpoints {
+					e.AddRow(ep.Name, ep.Role, ep.Protocol, ep.Host, strconv.Itoa(ep.Port), cmdutil.YesNo(ep.TLS))
+				}
+				e.Render()
+			}
+			if len(c.ConnectionOptions) > 0 {
+				keys := make([]string, 0, len(c.ConnectionOptions))
+				for k := range c.ConnectionOptions {
+					keys = append(keys, k)
+				}
+				sort.Strings(keys)
+				o := output.NewTable("Connection Options", []string{"Option", "Value"})
+				for _, k := range keys {
+					o.AddRow(k, c.ConnectionOptions[k])
+				}
+				o.Render()
+			}
 			if strings.HasPrefix(c.URI, "mysql://") {
 				output.PrintInfo(fmt.Sprintf("TLS is required: mysql -h %s -P %d -u %s -p --ssl-mode=VERIFY_IDENTITY", c.Host, c.Port, c.Username))
 			} else {
@@ -653,7 +764,7 @@ func credentialsCmd() *cobra.Command {
 func failoversCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "failovers <md_uuid>",
-		Short: "Show the changes of primary of a 3-node database",
+		Short: "Show the changes of primary of a 3-node database (MySQL, PostgreSQL, Valkey)",
 		Long: `Show when a node became the primary (primary_elected) or stopped being it
 (primary_lost), newest first. A failover is a primary_lost followed by a
 primary_elected on another node. Empty for a database with one node.`,

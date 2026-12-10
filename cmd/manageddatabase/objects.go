@@ -3,6 +3,7 @@ package manageddatabase
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
 	"github.com/CubePathInc/cubecli/internal/output"
@@ -16,6 +17,19 @@ type object struct {
 	Username  string `json:"username"`
 	Status    string `json:"status"`
 	CreatedAt string `json:"created_at"`
+	// Users of ClickHouse: the access level and the databases reached (null: all).
+	AccessLevel   string   `json:"access_level"`
+	DatabaseScope []string `json:"database_scope"`
+}
+
+func (o object) scope() string {
+	if o.AccessLevel == "" {
+		return "-"
+	}
+	if o.DatabaseScope == nil {
+		return "all"
+	}
+	return strings.Join(o.DatabaseScope, ", ")
 }
 
 // --- databases ---
@@ -24,7 +38,7 @@ func databaseCmd() *cobra.Command {
 	dbCmd := &cobra.Command{
 		Use:     "database",
 		Aliases: []string{"db"},
-		Short:   "Manage the logical databases of an instance (MySQL, PostgreSQL)",
+		Short:   "Manage the logical databases of an instance (MySQL, PostgreSQL, ClickHouse)",
 	}
 
 	listCmd := &cobra.Command{
@@ -151,9 +165,9 @@ func userCmd() *cobra.Command {
 			if err := json.Unmarshal(resp, &items); err != nil {
 				return fmt.Errorf("failed to parse response: %w", err)
 			}
-			t := output.NewTable("Database Users", []string{"UUID", "Username", "Status", "Created"})
+			t := output.NewTable("Database Users", []string{"UUID", "Username", "Access", "Databases", "Status", "Created"})
 			for _, o := range items {
-				t.AddRow(o.UUID, o.Username, output.FormatStatus(o.Status), o.CreatedAt)
+				t.AddRow(o.UUID, o.Username, orDash(o.AccessLevel), o.scope(), output.FormatStatus(o.Status), o.CreatedAt)
 			}
 			t.Render()
 			return nil
@@ -164,14 +178,26 @@ func userCmd() *cobra.Command {
 		Use:   "create <md_uuid> <username>",
 		Short: "Create a database user",
 		Long: `Create a database user. Without --password a random one is generated.
-The password is shown only once: store it now.`,
-		Args: cobra.ExactArgs(2),
+The password is shown only once: store it now.
+
+In ClickHouse --access-level (read, write or admin; write by default) says what
+the user can do and --database-scope the databases it reaches (every database
+by default). In Apache Kafka a new user has access to nothing until it gets
+rules: see 'managed-database acl create'.`,
+		Example: `  cubecli mdb user create <md_uuid> reporting --access-level read --database-scope sales,logs`,
+		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := cmdutil.GetClient(cmd)
 
 			body := map[string]interface{}{"username": args[1]}
 			if pw, _ := cmd.Flags().GetString("password"); pw != "" {
 				body["password"] = pw
+			}
+			if v, _ := cmd.Flags().GetString("access-level"); v != "" {
+				body["access_level"] = v
+			}
+			if v, _ := cmd.Flags().GetStringSlice("database-scope"); len(v) > 0 {
+				body["database_scope"] = v
 			}
 
 			s := output.NewSpinner("Creating user...")
@@ -188,7 +214,8 @@ The password is shown only once: store it now.`,
 
 			var u struct {
 				object
-				Password string `json:"password"`
+				Password string  `json:"password"`
+				Notice   *string `json:"notice"`
 			}
 			if err := json.Unmarshal(resp, &u); err != nil {
 				return fmt.Errorf("failed to parse response: %w", err)
@@ -200,10 +227,65 @@ The password is shown only once: store it now.`,
 			t.AddRow("Status", output.FormatStatus(u.Status))
 			t.Render()
 			output.PrintWarning("The password is shown only once. Store it now.")
+			if u.Notice != nil && *u.Notice != "" {
+				output.PrintInfo(*u.Notice)
+			}
 			return nil
 		},
 	}
 	createCmd.Flags().String("password", "", "Password (12-64 characters); generated when omitted")
+	createCmd.Flags().String("access-level", "", "ClickHouse: read, write or admin (default write)")
+	createCmd.Flags().StringSlice("database-scope", nil, "ClickHouse: databases the user reaches, separated by commas (default: all)")
+
+	updateCmd := &cobra.Command{
+		Use:   "update <md_uuid> <user_uuid>",
+		Short: "Change the access level or the databases of a user (ClickHouse)",
+		Long: `Change what a user can do and reach. --database-scope replaces the databases
+the user reaches; --all-databases gives it every database again.`,
+		Example: `  cubecli mdb user update <md_uuid> <user_uuid> --access-level admin
+  cubecli mdb user update <md_uuid> <user_uuid> --database-scope sales
+  cubecli mdb user update <md_uuid> <user_uuid> --all-databases`,
+		Args: cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			body := map[string]interface{}{}
+			if v, _ := cmd.Flags().GetString("access-level"); v != "" {
+				body["access_level"] = v
+			}
+			scope, _ := cmd.Flags().GetStringSlice("database-scope")
+			all, _ := cmd.Flags().GetBool("all-databases")
+			switch {
+			case len(scope) > 0 && all:
+				return fmt.Errorf("--database-scope and --all-databases cannot go together")
+			case len(scope) > 0:
+				body["database_scope"] = scope
+			case all:
+				body["database_scope"] = nil
+			case cmd.Flags().Changed("database-scope"):
+				return fmt.Errorf("--database-scope needs at least one database; use --all-databases for every database")
+			}
+			if len(body) == 0 {
+				return fmt.Errorf("at least one of --access-level, --database-scope or --all-databases must be specified")
+			}
+
+			client := cmdutil.GetClient(cmd)
+			s := output.NewSpinner("Updating user...")
+			s.Start()
+			resp, err := client.Patch(fmt.Sprintf("/managed-databases/%s/users/%s", args[0], args[1]), body)
+			s.Stop()
+			if err != nil {
+				return err
+			}
+
+			if cmdutil.IsJSON(cmd) {
+				return output.PrintJSON(json.RawMessage(resp))
+			}
+			output.PrintSuccess("User update started")
+			return nil
+		},
+	}
+	updateCmd.Flags().String("access-level", "", "read, write or admin")
+	updateCmd.Flags().StringSlice("database-scope", nil, "Databases the user reaches, separated by commas (replaces the current ones)")
+	updateCmd.Flags().Bool("all-databases", false, "Give the user every database")
 
 	deleteCmd := &cobra.Command{
 		Use:   "delete <md_uuid> <user_uuid>",
@@ -233,6 +315,6 @@ The password is shown only once: store it now.`,
 	}
 	deleteCmd.Flags().BoolP("force", "f", false, "Skip confirmation prompt")
 
-	userCmd.AddCommand(listCmd, createCmd, deleteCmd)
+	userCmd.AddCommand(listCmd, createCmd, updateCmd, deleteCmd)
 	return userCmd
 }
