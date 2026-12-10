@@ -65,3 +65,12 @@ func CheckForce(cmd *cobra.Command, msg string) bool {
 	}
 	return ConfirmAction(msg)
 }
+
+// ExitError makes the program exit with Code. A non-empty Msg is printed as an
+// error; an empty one means the command already said what it had to.
+type ExitError struct {
+	Code int
+	Msg  string
+}
+
+func (e *ExitError) Error() string { return e.Msg }

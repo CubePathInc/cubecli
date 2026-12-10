@@ -690,6 +690,7 @@ disks never shrink.`,
 	addISOCmd(vpsCmd)
 	addManageCmds(vpsCmd)
 	addAddonCmds(vpsCmd)
+	addSpotCmd(vpsCmd)
 
 	return vpsCmd
 }
