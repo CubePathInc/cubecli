@@ -530,7 +530,7 @@ MySQL, PostgreSQL, Valkey, ClickHouse and Apache Kafka, alias `mdb`; `cubecli md
 | `cubecli mdb list\|show\|create\|update\|delete` | Instance management (`--backup-hour`, `--backup-retention` on create and update, `--replicas 3` and `--allowed-cidrs a,b` on create, `--allowed-cidrs` or `--any-address` on update; `show` includes engine health, the allowed networks, the read endpoint, the nodes and, after a restore, its report) |
 | `cubecli mdb scale <uuid> --replicas 1\|3\|--plan <uuid>` | Nodes (1 to 3 for high availability, 3 to 1) or vertical scaling; going down in nodes in Apache Kafka needs `--confirm-data-redundancy-loss` |
 | `cubecli mdb failovers <uuid> [--range 24h\|7d\|30d\|90d]` | Changes of the primary of a 3-node database |
-| `cubecli mdb credentials\|rotate-credentials <uuid>` | Admin connection credentials, with every endpoint and the connection options |
+| `cubecli mdb credentials\|rotate-credentials <uuid>` | Admin connection credentials, with every endpoint (Apache Kafka also shows the `schema_registry_url` of its Schema Registry, same user and password) and the connection options |
 | `cubecli mdb config show\|set <uuid>` | Engine parameters |
 | `cubecli mdb metrics <uuid>` | Availability, connections, queries, CPU, memory, network, disk |
 | `cubecli mdb database list\|create\|delete` | Logical databases |
