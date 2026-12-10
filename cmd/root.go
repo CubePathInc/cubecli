@@ -30,6 +30,7 @@ import (
 	"github.com/CubePathInc/cubecli/cmd/project"
 	skillscmd "github.com/CubePathInc/cubecli/cmd/skills"
 	"github.com/CubePathInc/cubecli/cmd/snapshot"
+	"github.com/CubePathInc/cubecli/cmd/spot"
 	"github.com/CubePathInc/cubecli/cmd/sshkey"
 	"github.com/CubePathInc/cubecli/cmd/transcoder"
 	"github.com/CubePathInc/cubecli/cmd/vps"
@@ -112,6 +113,7 @@ func init() {
 		location.NewCmd(),
 		vps.NewCmd(),
 		snapshot.NewCmd(),
+		spot.NewCmd(),
 		baremetal.NewCmd(),
 		availabilitygroup.NewCmd(),
 		floatingip.NewCmd(),
