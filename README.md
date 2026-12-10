@@ -283,7 +283,7 @@ a route, BGP peer, load balancer or alert is the uuid too.
 | `cubecli ddos-attack list` | View DDoS attack history |
 | `cubecli ddos-attack details\|traffic <id>` | Attack details and traffic |
 | `cubecli ddos-mitigation ips` | Premium-protected IPs |
-| `cubecli ddos-mitigation profile show\|update\|delete <ip>` | Protection profile of an IP |
+| `cubecli ddos-mitigation profile show\|update\|delete <ip>` | Protection profile of an IP; UDP validation: `--udp-validation-level` (0 off, 1 per-source limit only under a UDP attack, 2 strict, only with Always-On) and `--udp-src-pps` (100-65534, 0 = default) |
 | `cubecli ddos-mitigation profile countries\|asns\|prefix-lists <ip>` | Filters of a profile (`set-*` to replace) |
 | `cubecli ddos-mitigation rule list\|create\|delete\|delete-matching` | Edge firewall rules |
 | `cubecli ddos-mitigation prefix-list list\|create\|delete\|entries\|add-entry\|remove-entry` | Prefix lists (the same lists as `cubecli lists`) |
