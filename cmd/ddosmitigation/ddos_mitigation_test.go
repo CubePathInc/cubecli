@@ -136,3 +136,46 @@ func TestTimeWindow(t *testing.T) {
 		t.Fatal("want error when start is after end")
 	}
 }
+
+func TestProfileUpdateUDPSrcPPS(t *testing.T) {
+	stored := `{"udp_validation_level":1,"udp_threshold_pps":4000,"udp_src_pps":500}`
+	handler := func(m, p string) (int, string) {
+		if m == http.MethodGet {
+			return 200, stored
+		}
+		return 200, ""
+	}
+	// Set explicitly.
+	_, reqs, err := cmdtest.Run(t, NewCmd(), handler, "profile", "update", "1.2.3.4", "--udp-src-pps", "700")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := cmdtest.Last(reqs).Obj(); b["udp_src_pps"] != 700.0 {
+		t.Fatalf("body %v", b)
+	}
+	// 0 means the default and is sent as 0.
+	_, reqs, err = cmdtest.Run(t, NewCmd(), handler, "profile", "update", "1.2.3.4", "--udp-src-pps", "0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := cmdtest.Last(reqs).Obj(); b["udp_src_pps"] != 0.0 {
+		t.Fatalf("body %v", b)
+	}
+	// Not passed: the stored value goes back unchanged.
+	_, reqs, err = cmdtest.Run(t, NewCmd(), handler, "profile", "update", "1.2.3.4", "--country-mode", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := cmdtest.Last(reqs).Obj(); b["udp_src_pps"] != 500.0 {
+		t.Fatalf("body %v", b)
+	}
+	// Stored default (0): not sent.
+	stored = `{"udp_validation_level":1,"udp_threshold_pps":4000,"udp_src_pps":0}`
+	_, reqs, err = cmdtest.Run(t, NewCmd(), handler, "profile", "update", "1.2.3.4", "--country-mode", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := cmdtest.Last(reqs).Obj()["udp_src_pps"]; ok {
+		t.Fatalf("default should be left to the server")
+	}
+}

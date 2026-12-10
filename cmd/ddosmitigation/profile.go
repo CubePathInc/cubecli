@@ -17,12 +17,16 @@ type profileField struct {
 	Usage string
 	// Threshold fields must be at least 1 on writes (0 used to mean "no limit").
 	Threshold bool
+	// ZeroIsDefault fields take 0 as "use the platform default"; a stored 0 is
+	// not sent back, so the API keeps it as is.
+	ZeroIsDefault bool
 }
 
 var profileFields = []profileField{
 	{Name: "tcp_validation_level", Usage: "TCP validation level (0-10)"},
 	{Name: "tcp_validation_sym_level", Usage: "Symmetric TCP validation level (0-10, needs symmetric routing)"},
-	{Name: "udp_validation_level", Usage: "UDP validation level (0-10)"},
+	{Name: "udp_validation_level", Usage: "UDP validation level: 0 off, 1 per-source limit that only acts while the IP is under a UDP attack, 2 strict (also drops the first packets of unseen sources under attack; only with Always-On; needs udp-threshold-pps > 0)"},
+	{Name: "udp_src_pps", Usage: "Per-source UDP limit in packets/s (100-65534, not above udp-threshold-pps); 0 = default (udp-threshold-pps/4, minimum 100)", ZeroIsDefault: true},
 	{Name: "invalid_filter_level", Usage: "Invalid packet filter level (0-10)"},
 	{Name: "fragmented_filter_level", Usage: "Fragmented packet filter level (0-10)"},
 	{Name: "amplification_udp_level", Usage: "UDP amplification filter level (0-10)"},
@@ -85,6 +89,7 @@ func profileCmd() *cobra.Command {
 			for _, f := range profileFields {
 				t.AddRow(f.Name, output.FormatValue(p[f.Name]))
 			}
+			t.AddRow("udp_validation_level_2_allowed", output.FormatValue(p["udp_validation_level_2_allowed"]))
 			t.AddRow("always_on_mitigation", output.FormatValue(p["always_on_mitigation"]))
 			t.AddRow("symmetric_routing", output.FormatValue(p["symmetric_routing"]))
 			t.Render()
@@ -100,8 +105,18 @@ their current value. Thresholds stored as 0 (no limit, no longer accepted by
 the API) are reset to the platform default when the profile is saved.
 
 --always-on and --symmetric-routing (0 or 1) control traffic redirection to the
-scrubbing edge; symmetric routing requires always-on.`,
+scrubbing edge; symmetric routing requires always-on.
+
+--udp-validation-level 1 limits the packets per second of each source IP, only
+while the protected IP is above its UDP threshold. Level 2 is strict: it also
+learns the sources seen in normal time and, under attack, drops the first
+packets of sources it has not seen; it needs Always-On (see
+udp_validation_level_2_allowed in 'profile show'). Both levels need
+--udp-threshold-pps above 0. --udp-src-pps sets the per-source limit (100 to
+65534, not above the UDP threshold); 0 goes back to the default, a quarter of
+the UDP threshold with a minimum of 100.`,
 		Example: `  cubecli ddos profile update 194.26.100.205 --udp-threshold-pps 5000 --country-mode 1
+  cubecli ddos profile update 194.26.100.205 --udp-validation-level 1 --udp-src-pps 500
   cubecli ddos profile update 194.26.100.205 --always-on 1`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -185,7 +200,7 @@ func mergeProfile(cmd *cobra.Command, current json.RawMessage) (map[string]inter
 			continue
 		}
 		n, ok := cur[f.Name].(float64)
-		if !ok || (f.Threshold && n < 1) {
+		if !ok || (f.Threshold && n < 1) || (f.ZeroIsDefault && n < 1) {
 			continue // server default
 		}
 		body[f.Name] = int(n)
