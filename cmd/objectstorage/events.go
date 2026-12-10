@@ -42,7 +42,13 @@ type eventDestination struct {
 	LastFailureAt           *string `json:"last_failure_at"`
 	LastError               *string `json:"last_error"`
 	RulesCount              int     `json:"rules_count"`
+	VPSRulesCount           int     `json:"vps_rules_count"`
 	CreatedAt               *string `json:"created_at"`
+}
+
+// totalRules counts the bucket rules plus the spot server rules that use the destination.
+func (d eventDestination) totalRules() int {
+	return d.RulesCount + d.VPSRulesCount
 }
 
 // target is the masked URL of a webhook or the channel of a notificator destination.
@@ -178,7 +184,7 @@ func renderDestination(d eventDestination) {
 		status += " (" + *d.DisabledReason + ")"
 	}
 	t.AddRow("Status", status)
-	t.AddRow("Rules", strconv.Itoa(d.RulesCount))
+	t.AddRow("Rules", strconv.Itoa(d.totalRules()))
 	t.AddRow("Last success", strOr(d.LastSuccessAt, "-"))
 	t.AddRow("Last failure", strOr(d.LastFailureAt, "-"))
 	if d.LastError != nil && *d.LastError != "" {
@@ -238,7 +244,7 @@ func destListCmd() *cobra.Command {
 			t := output.NewTable("Event Destinations", []string{"UUID", "Name", "Type", "Target", "Format", "Status", "Rules", "Last success", "Last failure"})
 			for _, d := range dests {
 				t.AddRow(d.UUID, d.Name, d.Type, d.target(), d.PayloadFormat, output.FormatStatus(d.Status),
-					strconv.Itoa(d.RulesCount), strOr(d.LastSuccessAt, "-"), strOr(d.LastFailureAt, "-"))
+					strconv.Itoa(d.totalRules()), strOr(d.LastSuccessAt, "-"), strOr(d.LastFailureAt, "-"))
 			}
 			t.Render()
 			return nil

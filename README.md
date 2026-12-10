@@ -227,7 +227,7 @@ echo "Please add a dark theme" | cubecli feedback --topic dashboard
 | `cubecli vps network attach\|detach <id>` | Private network |
 | `cubecli vps console <id>` | Console session (use it from the CubePath panel) |
 | `cubecli spot interruptions [--state notified\|completed\|completed_by_customer\|cancelled] [--project <id> --vps <id> --since <iso> --before <iso> --limit N]` | Spot interruptions of the organization, newest first |
-| `cubecli spot capacity [--location <name>] [--plan <name>]` | Spot plans that can be ordered and their 30-day interruption band |
+| `cubecli spot capacity [--location <code>] [--plan <name>]` | Spot plans that can be ordered and their 30-day interruption band |
 | `cubecli spot rules list\|create\|update\|delete` | Send spot events (`notice`, `interrupted`, `risk`, `cancelled`) to a signed webhook or channel |
 | `cubecli availability-group list\|show\|create\|delete\|add-vps\|remove-vps\|move-project` | Availability groups |
 

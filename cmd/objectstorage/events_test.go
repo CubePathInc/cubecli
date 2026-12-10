@@ -1,6 +1,7 @@
 package objectstorage
 
 import (
+	"encoding/json"
 	"net/http"
 	"reflect"
 	"strings"
@@ -158,5 +159,19 @@ func TestParseBefore(t *testing.T) {
 	}
 	if _, err := parseBefore("yesterday"); err == nil {
 		t.Fatal("expected an error")
+	}
+}
+
+func TestEventDestinationTotalRulesAddsSpotRules(t *testing.T) {
+	var d eventDestination
+	if err := json.Unmarshal([]byte(`{"rules_count": 0, "vps_rules_count": 2}`), &d); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.totalRules(); got != 2 {
+		t.Fatalf("a destination used only by spot rules: want 2, got %d", got)
+	}
+	d = eventDestination{RulesCount: 3, VPSRulesCount: 1}
+	if got := d.totalRules(); got != 4 {
+		t.Fatalf("bucket plus spot rules: want 4, got %d", got)
 	}
 }
