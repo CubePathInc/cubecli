@@ -48,9 +48,7 @@ func validISO(flag, v string) error {
 		return nil
 	}
 	if _, err := time.Parse(time.RFC3339, v); err != nil {
-		if _, err2 := time.Parse("2006-01-02T15:04:05", v); err2 != nil {
-			return fmt.Errorf("--%s must be an ISO 8601 time such as 2026-12-10T10:00:00Z", flag)
-		}
+		return fmt.Errorf("--%s must be an RFC 3339 time with a zone, such as 2026-12-10T10:00:00Z", flag)
 	}
 	return nil
 }
@@ -67,7 +65,7 @@ States: notified (notice in progress), completed (deleted by CubePath),
 completed_by_customer (you deleted it during the notice) and cancelled (the
 interruption did not go ahead).
 
---since and --before take an ISO 8601 time and compare with the notice time.
+--since and --before take an RFC 3339 time and compare with the notice time.
 With more results than --limit, the command prints the --before value of the
 next page.`,
 		Example: `  cubecli spot interruptions --state notified
@@ -95,7 +93,7 @@ next page.`,
 			if err := validISO("before", before); err != nil {
 				return err
 			}
-			if limit < 0 || limit > 200 {
+			if cmd.Flags().Changed("limit") && (limit < 1 || limit > 200) {
 				return fmt.Errorf("--limit must be between 1 and 200")
 			}
 
@@ -156,8 +154,8 @@ next page.`,
 	cmd.Flags().String("state", "", "Only this state: notified, completed, completed_by_customer or cancelled")
 	cmd.Flags().Int("project", 0, "Only servers of this project id")
 	cmd.Flags().Int("vps", 0, "Only this VPS id")
-	cmd.Flags().String("since", "", "Only notices at or after this ISO 8601 time")
-	cmd.Flags().String("before", "", "Only notices before this ISO 8601 time (pagination)")
+	cmd.Flags().String("since", "", "Only notices at or after this RFC 3339 time")
+	cmd.Flags().String("before", "", "Only notices before this RFC 3339 time (pagination)")
 	cmd.Flags().Int("limit", 0, "Results per page, 1 to 200 (default 50)")
 	return cmd
 }

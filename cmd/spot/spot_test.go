@@ -62,6 +62,9 @@ func TestInterruptionsRejectsBadFlagsWithoutCalling(t *testing.T) {
 		{"interruptions", "--state", "failed"},
 		{"interruptions", "--state", "other"},
 		{"interruptions", "--limit", "500"},
+		{"interruptions", "--limit", "0"},
+		{"interruptions", "--since", "2026-12-01T00:00:00"},
+		{"interruptions", "--since", "2026-12-01"},
 		{"interruptions", "--since", "yesterday"},
 		{"interruptions", "--before", "10/12/2026"},
 	} {
