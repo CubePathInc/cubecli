@@ -89,3 +89,46 @@ func TestCountdown(t *testing.T) {
 		}
 	}
 }
+
+func projectsWith(vpsJSON string) cmdtest.Responder {
+	return func(string, string) (int, string) {
+		return 200, `[{"project": {"id": 7, "name": "prod"}, "vps": [` + vpsJSON + `]}]`
+	}
+}
+
+const spotVPSBase = `"status": "active", "plan": {"plan_name": "gp.small.spot", "storage": 20}, "template": {"os_name": "Ubuntu 24"}, "location": {"location_name": "Miami"}`
+
+func TestListMarksSpot(t *testing.T) {
+	resp := projectsWith(`{"id": 1, "name": "regular", ` + spotVPSBase + `, "spot": null},
+	  {"id": 2, "name": "calm", ` + spotVPSBase + `, "spot": {"interruption": null, "interruption_risk": "normal"}},
+	  {"id": 3, "name": "risky", ` + spotVPSBase + `, "spot": {"interruption": null, "interruption_risk": "elevated"}},
+	  {"id": 4, "name": "noticed", ` + spotVPSBase + `, "spot": {"interruption": {"id": "x", "action": "delete", "notice_at": "2026-12-10T10:00:00Z", "action_at": "2026-12-10T10:02:00Z", "hard_stop_at": "2026-12-10T10:02:30Z"}, "interruption_risk": "normal"}}`)
+	out, _, err := cmdtest.Run(t, NewCmd(), resp, "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Spot", "spot, risk elevated", "spot, interruption at 2026-12-10T10:02:00Z"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestShowSpotRows(t *testing.T) {
+	out, _, err := cmdtest.Run(t, NewCmd(), projectsWith(`{"id": 4, "name": "noticed", `+spotVPSBase+`, "spot": {"interruption": {"id": "x", "action": "delete", "notice_at": "2026-12-10T10:00:00Z", "action_at": "2026-12-10T10:02:00Z", "hard_stop_at": "2026-12-10T10:02:30Z"}, "interruption_risk": "elevated"}}`), "show", "4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Interruption risk", "elevated", "Action at", "2026-12-10T10:02:00Z"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q:\n%s", want, out)
+		}
+	}
+	out, _, err = cmdtest.Run(t, NewCmd(), projectsWith(`{"id": 1, "name": "regular", `+spotVPSBase+`, "spot": null}`), "show", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "Interruption") {
+		t.Fatalf("spot rows must be hidden for a regular server:\n%s", out)
+	}
+}

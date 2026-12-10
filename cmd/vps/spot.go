@@ -28,6 +28,27 @@ type spotBlock struct {
 	InterruptionRisk string `json:"interruption_risk"`
 }
 
+// risk is the interruption risk, normal when the API sent none.
+func (b *spotBlock) risk() string {
+	if b == nil || b.InterruptionRisk == "" {
+		return "normal"
+	}
+	return b.InterruptionRisk
+}
+
+// summary is the Spot column of "vps list": "-" for a regular server.
+func (b *spotBlock) summary() string {
+	switch {
+	case b == nil:
+		return "-"
+	case b.Interruption != nil:
+		return "spot, interruption at " + b.Interruption.ActionAt
+	case b.risk() == "elevated":
+		return "spot, risk elevated"
+	}
+	return "spot"
+}
+
 // countdown is the time left until the ISO 8601 time at, as "1m 23s" ("now" once it passed).
 func countdown(at string, ref time.Time) string {
 	t, err := time.Parse(time.RFC3339, at)

@@ -32,3 +32,13 @@ func TestPlanRowPricesWholePercent(t *testing.T) {
 		t.Fatalf("discount = %q, want -50%%", disc)
 	}
 }
+
+func TestSpotMark(t *testing.T) {
+	var p vpsPlanRow
+	if err := json.Unmarshal([]byte(`{"plan_name":"gp.small.spot","price_per_hour":0.01,"spot":true}`), &p); err != nil {
+		t.Fatal(err)
+	}
+	if !p.Spot || spotMark(p.Spot) != "yes" || spotMark(false) != "-" {
+		t.Fatalf("spot plan not marked: %+v", p)
+	}
+}

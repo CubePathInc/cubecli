@@ -179,6 +179,7 @@ source server. Up to 3 servers can deploy from one snapshot at the same time.`,
 					Plan struct {
 						Name string `json:"plan_name"`
 					} `json:"plan"`
+					Spot     *spotBlock `json:"spot"`
 					Template struct {
 						Name   string `json:"template_name"`
 						OSName string `json:"os_name"`
@@ -195,7 +196,7 @@ source server. Up to 3 servers can deploy from one snapshot at the same time.`,
 				return fmt.Errorf("failed to parse response: %w", err)
 			}
 
-			t := output.NewTable("VPS Instances", []string{"ID", "Name", "Project", "Status", "Protection", "Public IPs", "Private IP", "Plan", "OS", "Location"})
+			t := output.NewTable("VPS Instances", []string{"ID", "Name", "Project", "Status", "Protection", "Public IPs", "Private IP", "Plan", "Spot", "OS", "Location"})
 			for _, p := range projects {
 				if projectFilter != 0 && p.Project.ID != projectFilter {
 					continue
@@ -227,6 +228,7 @@ source server. Up to 3 servers can deploy from one snapshot at the same time.`,
 						strings.Join(publicIPs, ", "),
 						v.Network.AssignedIP,
 						v.Plan.Name,
+						v.Spot.summary(),
 						v.Template.OSName,
 						v.Location.Name,
 					)
@@ -297,9 +299,10 @@ source server. Up to 3 servers can deploy from one snapshot at the same time.`,
 					Location struct {
 						Name string `json:"location_name"`
 					} `json:"location"`
-					DiskGB  *int   `json:"disk_gb"`
-					IPv4    string `json:"ipv4"`
-					IPv6    string `json:"ipv6"`
+					Spot    *spotBlock `json:"spot"`
+					DiskGB  *int       `json:"disk_gb"`
+					IPv4    string     `json:"ipv4"`
+					IPv6    string     `json:"ipv6"`
 					Network struct {
 						Name string `json:"name"`
 					} `json:"network"`
@@ -351,6 +354,16 @@ source server. Up to 3 servers can deploy from one snapshot at the same time.`,
 					t2.AddRow("RAM", fmt.Sprintf("%d MB", v.Plan.RAM))
 					t2.AddRow("Storage", formatDisk(v.DiskGB, v.Plan.Storage))
 					t2.AddRow("Bandwidth", fmt.Sprintf("%d GB", v.Plan.Bandwidth))
+					if v.Spot != nil {
+						t2.AddRow("Spot", "yes")
+						t2.AddRow("Interruption risk", v.Spot.risk())
+						if v.Spot.Interruption != nil {
+							t2.AddRow("Interruption", "notice open, action "+v.Spot.Interruption.Action)
+							t2.AddRow("Action at", v.Spot.Interruption.ActionAt)
+						} else {
+							t2.AddRow("Interruption", "none")
+						}
+					}
 					t2.AddRow("IPv4", v.IPv4)
 					t2.AddRow("IPv6", v.IPv6)
 					t2.AddRow("Floating IPs", strings.Join(floatingIPs, ", "))

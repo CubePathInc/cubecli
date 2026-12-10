@@ -508,7 +508,7 @@ cubecli s3 events rule delete on-created-removed --bucket photos
 
 Plans ending in `.spot` use spare capacity at a lower price. A spot server gets an interruption notice
 and is then deleted; keep what matters outside the server. `cubecli vps spot <id>` exits with status 3
-while a notice is open, so a script can react. Spot events go to the same destinations as the bucket
+while a notice is open, so a script can react. `cubecli vps list` has a Spot column (with the notice time or an elevated risk), `cubecli vps show` adds the risk and the interruption, and `cubecli vps plan list` marks the spot plans. Spot events go to the same destinations as the bucket
 events (`cubecli s3 events destination ...`) through rules, signed the same way.
 
 ```bash

@@ -46,7 +46,7 @@ func addPlanCmd(parent *cobra.Command) {
 				return fmt.Errorf("failed to parse response: %w", err)
 			}
 
-			t := output.NewTable("VPS Plans", []string{"Location", "Plan", "vCPUs", "RAM", "Storage", "Bandwidth", "List/Hour", "Price/Hour", "Discount", "Price/Month"})
+			t := output.NewTable("VPS Plans", []string{"Location", "Plan", "vCPUs", "RAM", "Storage", "Bandwidth", "Spot", "List/Hour", "Price/Hour", "Discount", "Price/Month"})
 
 			// One row per plan and location: the same plan name can have a
 			// different price (or discount) in each location.
@@ -66,6 +66,7 @@ func addPlanCmd(parent *cobra.Command) {
 							fmt.Sprintf("%d MB", plan.RAM),
 							fmt.Sprintf("%d GB", plan.Storage),
 							fmt.Sprintf("%d GB", plan.Bandwidth),
+							spotMark(plan.Spot),
 							fmt.Sprintf("$%s", plan.PricePerHour.String()),
 							fmt.Sprintf("$%s", effText),
 							discount,
@@ -91,6 +92,7 @@ type vpsPlanRow struct {
 	RAM                   int          `json:"ram"`
 	Storage               int          `json:"storage"`
 	Bandwidth             int          `json:"bandwidth"`
+	Spot                  bool         `json:"spot"`
 	PricePerHour          json.Number  `json:"price_per_hour"`
 	EffectivePricePerHour *json.Number `json:"effective_price_per_hour"`
 	DiscountPercent       *json.Number `json:"discount_percent"`
@@ -109,4 +111,12 @@ func (p vpsPlanRow) prices() (string, float64, string) {
 	}
 	hourly, _ := price.Float64()
 	return price.String(), hourly, discount
+}
+
+// spotMark is the Spot column of the plan list.
+func spotMark(spot bool) string {
+	if spot {
+		return "yes"
+	}
+	return "-"
 }
