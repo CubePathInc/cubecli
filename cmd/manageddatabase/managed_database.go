@@ -24,7 +24,8 @@ dedicated server reached over TLS; plans are sized and priced per node. With 3
 nodes MySQL, PostgreSQL and Valkey have high availability with automatic
 failover: <id>.cubemdb.io always answers on the primary and
 <id>-ro.cubemdb.io on the replicas. 'managed-database credentials' lists every
-address of a database. Daily backups are always on: you choose their hour (UTC)
+address of a database (Kafka includes its Schema Registry, with the same user
+and password). Daily backups are always on: you choose their hour (UTC)
 and how long they are kept, and 'managed-database restore' brings them back
 into a new database.
 
@@ -728,6 +729,12 @@ func credentialsCmd() *cobra.Command {
 			t.AddRow("Username", c.Username)
 			t.AddRow("Password", c.Password)
 			t.AddRow("URI", c.URI)
+			for _, ep := range c.Endpoints {
+				if ep.Role == "schema_registry" {
+					t.AddRow("Schema Registry", fmt.Sprintf("https://%s:%d", ep.Host, ep.Port))
+					break
+				}
+			}
 			t.Render()
 
 			if len(c.Endpoints) > 0 {

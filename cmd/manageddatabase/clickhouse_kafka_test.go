@@ -150,13 +150,13 @@ func TestShowRestoreReport(t *testing.T) {
 
 func TestCredentialsEndpoints(t *testing.T) {
 	body := `{"host":"abcd.cubemdb.io","read_host":null,"port":9093,"username":"admin","password":"pw","uri":"abcd.cubemdb.io:9093",
-"endpoints":[{"name":"bootstrap","role":"bootstrap","protocol":"kafka","host":"abcd.cubemdb.io","port":9093,"tls":true},{"name":"broker-0","role":"broker","protocol":"kafka","host":"abcd-0.cubemdb.io","port":9093,"tls":true}],
+"endpoints":[{"name":"bootstrap","role":"bootstrap","protocol":"kafka","host":"abcd.cubemdb.io","port":9093,"tls":true},{"name":"broker-0","role":"broker","protocol":"kafka","host":"abcd-0.cubemdb.io","port":9093,"tls":true},{"name":"schema-registry","role":"schema_registry","protocol":"https","host":"abcd.cubemdb.io","port":8081,"tls":true}],
 "connection_options":{"security_protocol":"SASL_SSL","sasl_mechanism":"SCRAM-SHA-512"}}`
 	out, _, err := cmdtest.Run(t, NewCmd(), ok(200, body), "credentials", "md-1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"bootstrap", "abcd-0.cubemdb.io", "security_protocol", "SCRAM-SHA-512"} {
+	for _, want := range []string{"bootstrap", "abcd-0.cubemdb.io", "security_protocol", "SCRAM-SHA-512", "https://abcd.cubemdb.io:8081"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in %s", want, out)
 		}
