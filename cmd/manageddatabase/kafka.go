@@ -88,7 +88,8 @@ background: check the status with 'managed-database topic list'.`,
 		Use:   "create <md_uuid> <name>",
 		Short: "Create a topic",
 		Long: `Create a topic. The name is 1 to 249 letters, digits, dots, underscores or
-hyphens. The number of partitions goes from 1 up to the limit of the plan.
+hyphens. The number of partitions goes from 1 up to the limit of the plan, and
+a cluster holds at most 6000 topics.
 Whatever you leave out takes the default of the cluster.
 
 --retention-ms goes from 3600000 (1 hour) to 31536000000 (365 days),
@@ -257,7 +258,14 @@ func aclCmd() *cobra.Command {
 has access to nothing until it gets a rule. A rule gives a user a role
 (producer, consumer, producer_consumer or admin) on the topics that match a
 pattern: the name of one topic (literal) or the start of a name (prefixed). A
-single * with literal means every topic.`,
+single * with literal means every topic.
+
+producer writes, consumer reads (and uses its consumer groups) and
+producer_consumer does both. admin does both plus reading the configuration of
+the topics and deleting their consumer groups; it does not create, change or
+delete topics ('managed-database topic' does). With a prefixed pattern every
+role but consumer can also create topics under the prefix with its own Kafka
+client.`,
 	}
 
 	listCmd := &cobra.Command{

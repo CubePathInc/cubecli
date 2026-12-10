@@ -368,3 +368,22 @@ func TestRestore(t *testing.T) {
 		t.Fatalf("--name is required, got %v", err)
 	}
 }
+
+func TestACLAndTopicHelpSayWhatTheyDo(t *testing.T) {
+	cmd := NewCmd()
+	acl, _, err := cmd.Find([]string{"acl"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	aclHelp := strings.Join(strings.Fields(acl.Long), " ")
+	if strings.Contains(aclHelp, "also creates") || !strings.Contains(aclHelp, "does not create, change or delete topics") || !strings.Contains(aclHelp, "prefixed pattern") {
+		t.Fatalf("acl help: %s", acl.Long)
+	}
+	create, _, err := cmd.Find([]string{"topic", "create"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(create.Long), " "), "6000 topics") {
+		t.Fatalf("topic create help: %s", create.Long)
+	}
+}
