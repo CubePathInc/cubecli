@@ -36,3 +36,9 @@ func buildInfoVersion() string {
 	}
 	return ""
 }
+
+// Release is the version the CLI reports to the API in X-CubePath-Client: the one
+// injected with ldflags or, for go install, the module version.
+func Release() string {
+	return forUserAgent(Version, buildInfoVersion())
+}

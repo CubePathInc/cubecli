@@ -380,6 +380,17 @@ cubecli lists items remove <uuid> --file gone.txt
 | `cubecli cdn plan list` | List available plans |
 | `cubecli cdn cache purge\|purges <uuid>` | Purge the edge cache and follow it |
 | `cubecli cdn token-auth enable\|disable\|rotate-secret\|sign-url` | Signed URLs |
+| `cubecli cdn logs <uuid\|all>` | Search the request logs of a zone (or of all zones with `all`), newest first: `--q` query, `--since 1h` or `--from/--to`, `--dataset requests\|origin_requests\|security_events`, `--fields`, `--limit`, `--cursor`, `--follow`, `--output table\|json` (see [docs/cdn-logs.md](docs/cdn-logs.md)) |
+| `cubecli cdn logs export <uuid\|all>` | Export the matching rows as CSV or NDJSON (`--format`, `--out`; at most 5 000 rows, 8 MiB and 7 days) |
+
+```bash
+# Server errors of the last hour that missed the cache
+cubecli cdn logs <zone_uuid> --q 'status >= 500 AND cacheStatus = "MISS"' --since 1h
+# Tail what the WAF blocks, like tail -f (Ctrl-C to stop)
+cubecli cdn logs <zone_uuid> --follow --q 'outcome = "mitigated"'
+# A day of errors to a file
+cubecli cdn logs export <zone_uuid> --format csv --since 24h --q 'status >= 500' --out errors.csv
+```
 
 ### Object Storage
 

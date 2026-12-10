@@ -420,6 +420,7 @@ func NewCmd() *cobra.Command {
 	addBotProtectionCmd(cdnCmd)
 	addSecurityLevelCmd(cdnCmd)
 	addSecurityTopCmd(cdnCmd)
+	cdnCmd.AddCommand(newLogsCmd())
 
 	return cdnCmd
 }
