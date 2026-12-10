@@ -24,7 +24,12 @@ threshold. VPS and availability groups support cpu, ram, disk, network_in and
 network_out; baremetal supports network_in and network_out.
 
 Create a channel first with 'alert notificator create', then pass its id to
-'alert create --notify'.`,
+'alert create --notify'.
+
+Cloud Alerts is a plan feature: creating alerts or channels, and edits that
+activate or change what an alert watches or where it notifies, fail with 403
+plan_required:cloud_alerts on a plan that does not include it. Listing, showing,
+history, disabling and deleting work on every plan.`,
 	}
 
 	alertCmd.AddCommand(

@@ -550,6 +550,8 @@ mysql -h <id>.cubemdb.io -u <user> -p --ssl-mode=VERIFY_IDENTITY
 | `cubecli alert list\|show\|create\|update\|delete` | Metric alerts on VPS, baremetal or availability groups |
 | `cubecli alert history <id>` | When an alert fired and recovered |
 
+Cloud Alerts is a plan feature. Creating alerts or channels, and edits that activate or change what an alert watches or where it notifies, return `403 plan_required:cloud_alerts` on a plan that does not include it; listing, history, disabling and deleting work on every plan.
+
 ### Video Transcoder
 
 | Command | Description |
