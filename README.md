@@ -512,7 +512,7 @@ while a notice is open, so a script can react. `cubecli vps list` has a Spot col
 events (`cubecli s3 events destination ...`) through rules, signed the same way.
 
 ```bash
-cubecli spot capacity --location Miami
+cubecli spot capacity --location us-mia-1
 cubecli vps spot 12345 --json > /dev/null; [ $? -eq 3 ] && ./fail-over.sh
 cubecli spot interruptions --state notified
 cubecli spot rules create --name failover --destination uploads-hook --events notice,interrupted

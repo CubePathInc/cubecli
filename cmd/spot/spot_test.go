@@ -20,9 +20,9 @@ const ruleJSON = `{"uuid":"` + ruleUUID + `","name":"failover","destination_uuid
 func fakeAPI(method, path string) (int, string) {
 	switch {
 	case method == http.MethodGet && strings.HasPrefix(path, "/spot/interruptions"):
-		return 200, `{"interruptions":[{"id":"6f1c2a0e","vps_id":12345,"vps_name":"worker-7","plan_name":"gp.small.spot","location":"Miami","project_id":7,"kubernetes":null,"action":"delete","state":"completed","notice_at":"2026-12-10T10:00:00Z","action_at":"2026-12-10T10:02:00Z","hard_stop_at":"2026-12-10T10:02:30Z","completed_at":"2026-12-10T10:02:10Z"}],"next_before":"2026-12-10T10:00:00Z"}`
+		return 200, `{"interruptions":[{"id":"6f1c2a0e","vps_id":12345,"vps_name":"worker-7","plan_name":"gp.small.spot","location":"us-mia-1","project_id":7,"kubernetes":null,"action":"delete","state":"completed","notice_at":"2026-12-10T10:00:00Z","action_at":"2026-12-10T10:02:00Z","hard_stop_at":"2026-12-10T10:02:30Z","completed_at":"2026-12-10T10:02:10Z"}],"next_before":"2026-12-10T10:00:00Z"}`
 	case method == http.MethodGet && strings.HasPrefix(path, "/spot/capacity"):
-		return 200, `{"generated_at":"2026-12-10T10:00:00Z","window_days":30,"plans":[{"plan_name":"gp.small.spot","location":"Miami","available":true,"interruptions_30d":3,"instance_months_30d":412.5,"interruption_rate_30d":0.0073,"interruption_band":"<5%"}]}`
+		return 200, `{"generated_at":"2026-12-10T10:00:00Z","window_days":30,"plans":[{"plan_name":"gp.small.spot","location":"us-mia-1","available":true,"interruptions_30d":3,"instance_months_30d":412.5,"interruption_rate_30d":0.0073,"interruption_band":"<5%"}]}`
 	case path == "/spot/event-rules" && method == http.MethodGet:
 		return 200, "[" + ruleJSON + "]"
 	case path == "/spot/event-rules" && method == http.MethodPost:
@@ -96,11 +96,11 @@ func TestInterruptionsJSONIsTheRawBody(t *testing.T) {
 }
 
 func TestCapacity(t *testing.T) {
-	out, reqs, err := run(t, "capacity", "--location", "Miami", "--plan", "gp.small.spot")
+	out, reqs, err := run(t, "capacity", "--location", "us-mia-1", "--plan", "gp.small.spot")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := cmdtest.Last(reqs).Path; p != "/spot/capacity?location=Miami&plan_name=gp.small.spot" {
+	if p := cmdtest.Last(reqs).Path; p != "/spot/capacity?location=us-mia-1&plan_name=gp.small.spot" {
 		t.Fatalf("path %s", p)
 	}
 	if !strings.Contains(out, "<5%") || !strings.Contains(out, "0.73%") || !strings.Contains(out, "yes") {

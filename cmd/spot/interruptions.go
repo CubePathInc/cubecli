@@ -170,7 +170,7 @@ func capacityCmd() *cobra.Command {
 often its servers were interrupted over the last 30 days (a band such as <5%,
 5-10% or >20% of instance-months). It is information about the platform, the same
 for every organization.`,
-		Example: `  cubecli spot capacity --location Miami
+		Example: `  cubecli spot capacity --location us-mia-1
   cubecli spot capacity --plan gp.small.spot`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			location, _ := cmd.Flags().GetString("location")
@@ -230,7 +230,7 @@ for every organization.`,
 			return nil
 		},
 	}
-	cmd.Flags().String("location", "", "Only this location name")
+	cmd.Flags().String("location", "", "Only this location code, for example us-mia-1")
 	cmd.Flags().String("plan", "", "Only this spot plan name")
 	return cmd
 }
