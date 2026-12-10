@@ -222,9 +222,13 @@ echo "Please add a dark theme" | cubecli feedback --topic dashboard
 | `cubecli vps template list` | List OS templates |
 | `cubecli vps protection <id> --enable\|--disable` | Destruction protection |
 | `cubecli vps move-project <id> --project <id>` | Move to another project |
+| `cubecli vps spot <id>` | Spot block of a spot VPS: interruption notice with countdown and risk. Exits 3 while a notice is open |
 | `cubecli vps ssh-key add\|remove <id> <key_id>` | SSH keys of a VPS |
 | `cubecli vps network attach\|detach <id>` | Private network |
 | `cubecli vps console <id>` | Console session (use it from the CubePath panel) |
+| `cubecli spot interruptions [--state notified\|completed\|completed_by_customer\|cancelled] [--project <id> --vps <id> --since <iso> --before <iso> --limit N]` | Spot interruptions of the organization, newest first |
+| `cubecli spot capacity [--location <name>] [--plan <name>]` | Spot plans that can be ordered and their 30-day interruption band |
+| `cubecli spot rules list\|create\|update\|delete` | Send spot events (`notice`, `interrupted`, `risk`, `cancelled`) to a signed webhook or channel |
 | `cubecli availability-group list\|show\|create\|delete\|add-vps\|remove-vps\|move-project` | Availability groups |
 
 VPS snapshots are permanent copies of a VPS disk, taken directly from the server (backups do not need to be enabled) or converted from a completed backup. They do not expire with the backup retention, survive the source VPS and are billed per GB actually stored per month (compressed, never more than the full disk) until deleted; `snapshot list` and `snapshot get` show the disk and the stored size (`-` and an "up to" cost, the full disk, until the snapshot is available). Deploy one in any location on a plan with at least the same disk:
@@ -498,6 +502,21 @@ cubecli s3 events destination test uploads-hook
 cubecli s3 events destination deliveries uploads-hook --status failed
 cubecli s3 events destination rotate-secret uploads-hook
 cubecli s3 events rule delete on-created-removed --bucket photos
+```
+
+### Spot instances
+
+Plans ending in `.spot` use spare capacity at a lower price. A spot server gets an interruption notice
+and is then deleted; keep what matters outside the server. `cubecli vps spot <id>` exits with status 3
+while a notice is open, so a script can react. Spot events go to the same destinations as the bucket
+events (`cubecli s3 events destination ...`) through rules, signed the same way.
+
+```bash
+cubecli spot capacity --location Miami
+cubecli vps spot 12345 --json > /dev/null; [ $? -eq 3 ] && ./fail-over.sh
+cubecli spot interruptions --state notified
+cubecli spot rules create --name failover --destination uploads-hook --events notice,interrupted
+cubecli spot rules update failover --disable
 ```
 
 ### Kubernetes
