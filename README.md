@@ -521,19 +521,24 @@ cubecli kubernetes kubeconfig regenerate <uuid> -o kubeconfig.yaml    # rotate i
 
 ### Managed Databases
 
-MySQL, PostgreSQL and Valkey, alias `mdb`; `cubecli mdb plans` lists the versions each engine can be created with, the newest first (today MySQL 9.7 and 8.4, PostgreSQL 18 and 17, Valkey 8.1). Each instance is one dedicated server per node at `<id>.cubemdb.io`, reached over TLS. Plans are priced per node. With 3 nodes (`--replicas 3`: high availability with automatic failover) `<id>.cubemdb.io` always answers on the primary and `<id>-ro.cubemdb.io` (`read_host` in `show` and `credentials`) on the healthy replicas. Daily backups are always on: choose their hour (UTC) and retention (1-30 days).
+MySQL, PostgreSQL, Valkey, ClickHouse and Apache Kafka, alias `mdb`; `cubecli mdb engines` lists the engines with their versions, node counts and what each supports, and `cubecli mdb plans` the versions each engine can be created with, the newest first. Each instance is one dedicated server per node at `<id>.cubemdb.io`, reached over TLS. Plans are priced per node. With 3 nodes (`--replicas 3`: high availability with automatic failover) `<id>.cubemdb.io` always answers on the primary and `<id>-ro.cubemdb.io` (`read_host` in `show` and `credentials`) on the healthy replicas. Daily backups are always on: choose their hour (UTC) and retention (1-30 days).
 
 | Command | Description |
 |---------|-------------|
-| `cubecli mdb plans [--engine mysql]` | Plans per location, with the engine versions |
-| `cubecli mdb list\|show\|create\|update\|delete` | Instance management (`--backup-hour`, `--backup-retention` on create and update, `--replicas 3` on create; `show` includes engine health, the read endpoint and the nodes of a 3-node database) |
-| `cubecli mdb scale <uuid> --replicas 1\|3\|--plan <uuid>` | Nodes (1 to 3 for high availability, 3 to 1) or vertical scaling |
+| `cubecli mdb engines` | Engines with versions, node counts and supported objects |
+| `cubecli mdb plans [--engine <engine>]` | Plans per location, with the engine versions |
+| `cubecli mdb list\|show\|create\|update\|delete` | Instance management (`--backup-hour`, `--backup-retention` on create and update, `--replicas 3` and `--allowed-cidrs a,b` on create, `--allowed-cidrs` or `--any-address` on update; `show` includes engine health, the allowed networks, the read endpoint, the nodes and, after a restore, its report) |
+| `cubecli mdb scale <uuid> --replicas 1\|3\|--plan <uuid>` | Nodes (1 to 3 for high availability, 3 to 1) or vertical scaling; going down in nodes in Apache Kafka needs `--confirm-data-redundancy-loss` |
 | `cubecli mdb failovers <uuid> [--range 24h\|7d\|30d\|90d]` | Changes of the primary of a 3-node database |
-| `cubecli mdb credentials\|rotate-credentials <uuid>` | Admin connection credentials |
+| `cubecli mdb credentials\|rotate-credentials <uuid>` | Admin connection credentials, with every endpoint and the connection options |
 | `cubecli mdb config show\|set <uuid>` | Engine parameters |
 | `cubecli mdb metrics <uuid>` | Availability, connections, queries, CPU, memory, network, disk |
 | `cubecli mdb database list\|create\|delete` | Logical databases |
-| `cubecli mdb user list\|create\|delete` | Database users (the password is shown once) |
+| `cubecli mdb user list\|create\|update\|delete` | Database users (the password is shown once); in ClickHouse `--access-level read\|write\|admin` and `--database-scope a,b` (`--all-databases` on update) |
+| `cubecli mdb topic list\|create\|update\|delete` | Apache Kafka topics (`--partitions`, `--retention-ms`, `--retention-bytes`, `--cleanup-policy`, `--max-message-bytes`, `--reset` on update) |
+| `cubecli mdb acl list\|create\|delete` | Apache Kafka access rules of a user on topics (`--user`, `--role`, `--topic-pattern-type`, `--topic-pattern`) |
+| `cubecli mdb backup <uuid>` | Start a backup now |
+| `cubecli mdb restore <uuid> --name <name>` | New database from the backups (`--to-time`, `--topics`, `--plan`, `--project`) |
 | `cubecli mdb protection <uuid>` | Destruction protection |
 
 ```bash
