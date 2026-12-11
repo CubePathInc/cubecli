@@ -211,14 +211,50 @@ func TestUserUpdate(t *testing.T) {
 	}
 }
 
+// byPath answers each path with its body, and 404 any other.
+func byPath(bodies map[string]string) cmdtest.Responder {
+	return func(_, p string) (int, string) {
+		if b, has := bodies[p]; has {
+			return 200, b
+		}
+		return 404, `{"detail":"Not found"}`
+	}
+}
+
 func TestUserListShowsLevel(t *testing.T) {
-	out, _, err := cmdtest.Run(t, NewCmd(), ok(200, `[{"uuid":"u1","username":"rep","status":"active","access_level":"read","database_scope":["sales"]},{"uuid":"u2","username":"all","status":"active","access_level":"write","database_scope":null}]`), "user", "list", "md-1")
+	out, _, err := cmdtest.Run(t, NewCmd(), byPath(map[string]string{
+		"/managed-databases/md-1/users": `[{"uuid":"u1","username":"rep","status":"active","access_level":"read","database_scope":["sales"]},{"uuid":"u2","username":"everyone","status":"active","access_level":"write","database_scope":null}]`,
+		"/managed-databases/md-1":       `{"uuid":"md-1","engine":"clickhouse"}`,
+	}), "user", "list", "md-1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"read", "sales", "write", "all"} {
+	for _, want := range []string{"Access", "read", "sales", "write", "all"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in %s", want, out)
+		}
+	}
+}
+
+// The API answers `write` and every database for the users of the engines without levels: the CLI does not show them.
+func TestUserListOfAnotherEngineShowsNoLevel(t *testing.T) {
+	users := `[{"uuid":"u1","username":"producer","status":"active","access_level":"write","database_scope":null}]`
+	for _, detail := range []string{`{"uuid":"md-1","engine":"kafka"}`, ""} {
+		bodies := map[string]string{"/managed-databases/md-1/users": users}
+		if detail != "" {
+			bodies["/managed-databases/md-1"] = detail
+		}
+		out, _, err := cmdtest.Run(t, NewCmd(), byPath(bodies), "user", "list", "md-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, "producer") {
+			t.Fatalf("missing the user in %s", out)
+		}
+		for _, not := range []string{"Access", "write", "all"} {
+			if strings.Contains(out, not) {
+				t.Fatalf("detail %q: %q shown in %s", detail, not, out)
+			}
 		}
 	}
 }

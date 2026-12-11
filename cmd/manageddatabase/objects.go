@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/CubePathInc/cubecli/internal/api"
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
 	"github.com/CubePathInc/cubecli/internal/output"
 	"github.com/spf13/cobra"
@@ -30,6 +31,19 @@ func (o object) scope() string {
 		return "all"
 	}
 	return strings.Join(o.DatabaseScope, ", ")
+}
+
+// hasUserLevels says the instance's engine gives its users an access level and a database scope (ClickHouse). An
+// instance that cannot be read shows no levels rather than ones that may be false.
+func hasUserLevels(client *api.Client, mdUUID string) bool {
+	resp, err := client.Get(fmt.Sprintf("/managed-databases/%s", mdUUID))
+	if err != nil {
+		return false
+	}
+	var md struct {
+		Engine string `json:"engine"`
+	}
+	return json.Unmarshal(resp, &md) == nil && md.Engine == "clickhouse"
 }
 
 // --- databases ---
@@ -164,6 +178,16 @@ func userCmd() *cobra.Command {
 			var items []object
 			if err := json.Unmarshal(resp, &items); err != nil {
 				return fmt.Errorf("failed to parse response: %w", err)
+			}
+			// Only ClickHouse users have an access level and a scope. The API answers `write` and every database for
+			// the users of the other engines, which would be false: a Kafka user reaches what its ACL rules give it.
+			if !hasUserLevels(client, args[0]) {
+				t := output.NewTable("Database Users", []string{"UUID", "Username", "Status", "Created"})
+				for _, o := range items {
+					t.AddRow(o.UUID, o.Username, output.FormatStatus(o.Status), o.CreatedAt)
+				}
+				t.Render()
+				return nil
 			}
 			t := output.NewTable("Database Users", []string{"UUID", "Username", "Access", "Databases", "Status", "Created"})
 			for _, o := range items {

@@ -426,7 +426,7 @@ must allow it (see Max Replicas in 'managed-database plans'). --allowed-cidrs
 limits the networks that can connect (up to 32, public addresses only);
 without it the database accepts connections from any address. Backups are always on: pick the hour
 (UTC, 0-23) of the daily backup with --backup-hour (an hour is chosen for you
-if omitted) and how many days they are kept with --backup-retention (1-30).`,
+if omitted) and how many days they are kept with --backup-retention (1-30, 1-25 in ClickHouse and Apache Kafka).`,
 		Example: `  cubecli mdb create --name app-db --engine mysql --version 9.7 --plan <plan_uuid> --project 12
   cubecli mdb create --name app-db --engine mysql --version 8.4 --plan <plan_uuid> --project 12 --backup-hour 3 --backup-retention 14
   cubecli mdb create --name app-db --engine mysql --version 9.7 --plan <plan_uuid> --project 12 --replicas 3
@@ -495,7 +495,7 @@ if omitted) and how many days they are kept with --backup-retention (1-30).`,
 	cmd.Flags().Int("replicas", 1, "Number of nodes: 1, or 3 for high availability with automatic failover")
 	cmd.Flags().String("topology", "", "Topology (defaults per engine)")
 	cmd.Flags().StringSlice("allowed-cidrs", nil, "Networks allowed to connect, separated by commas (default: any address)")
-	addBackupFlags(cmd, "Hour (UTC, 0-23) of the daily backup (default: chosen for you)", "Days the backups are kept (1-30, default 7)")
+	addBackupFlags(cmd, "Hour (UTC, 0-23) of the daily backup (default: chosen for you)", "Days the backups are kept (1-30, 1-25 in ClickHouse and Apache Kafka, default 7)")
 	_ = cmd.MarkFlagRequired("name")
 	_ = cmd.MarkFlagRequired("engine")
 	_ = cmd.MarkFlagRequired("version")
@@ -564,7 +564,7 @@ every address can connect again.`,
 	cmd.Flags().String("label", "", "New label")
 	cmd.Flags().StringSlice("allowed-cidrs", nil, "Networks allowed to connect, separated by commas (replaces the current ones)")
 	cmd.Flags().Bool("any-address", false, "Allow connections from any address again")
-	addBackupFlags(cmd, "New hour (UTC, 0-23) of the daily backup", "New number of days the backups are kept (1-30)")
+	addBackupFlags(cmd, "New hour (UTC, 0-23) of the daily backup", "New number of days the backups are kept (1-30, 1-25 in ClickHouse and Apache Kafka)")
 	return cmd
 }
 
