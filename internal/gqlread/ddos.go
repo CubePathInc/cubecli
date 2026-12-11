@@ -100,8 +100,13 @@ func ShapeCapture(data json.RawMessage, start, end time.Time) (json.RawMessage, 
 	if err != nil {
 		return nil, err
 	}
+	// The query is in whole seconds; the REST route kept only the packets inside the exact window, to the microsecond.
+	low, high := start.UnixMicro(), end.UnixMicro()
 	logs := make([]obj, 0, len(rows))
 	for _, r := range rows {
+		if us := r.i64("tsUs"); us < low || us > high {
+			continue
+		}
 		action := "PASS"
 		if drop, _ := r["isDrop"].(bool); drop {
 			action = "DROP"
