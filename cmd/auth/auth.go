@@ -32,7 +32,7 @@ func NewCmd() *cobra.Command {
 		Use:   "auth",
 		Short: "Log in, log out and inspect credentials",
 	}
-	authCmd.AddCommand(NewLoginCmd(), NewLogoutCmd(), newStatusCmd())
+	authCmd.AddCommand(NewLoginCmd(), NewLogoutCmd(), newStatusCmd(), newTokenCmd())
 	return authCmd
 }
 

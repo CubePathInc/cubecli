@@ -93,6 +93,20 @@ CubeCLI reads credentials from (in order):
 1. `CUBE_API_TOKEN` environment variable
 2. Active profile in `~/.cubecli/config.json`
 
+### Using a profile from other tools
+
+`cubecli auth token` prints the access token of a profile, so Terraform,
+OpenTofu, the SDKs or your own scripts can use the credentials you already
+logged in with. For a browser login it refreshes the session when needed;
+`--min-validity` refreshes it early so the token outlasts a long job:
+
+```bash
+CUBE_API_TOKEN="$(cubecli auth token work --min-validity 15m)" tofu apply
+
+# With --json: profile, auth method, token and (browser login) expiry
+cubecli auth token work --json
+```
+
 ## AI agent skills
 
 The [CubePath skills](https://github.com/CubePathInc/skills) teach AI coding

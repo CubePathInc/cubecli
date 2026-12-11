@@ -38,6 +38,14 @@ func (ts *TokenSource) Token() (string, error) {
 	return ts.Refresh(current)
 }
 
+// ExpiresAt returns when the access token last served by Token or Refresh
+// expires.
+func (ts *TokenSource) ExpiresAt() time.Time {
+	ts.mu.Lock()
+	defer ts.mu.Unlock()
+	return ts.creds.AccessExpiresAt
+}
+
 // Refresh replaces the access token `stale`. It re-reads the profile under the
 // config lock, so if another cubecli process already refreshed, its tokens are
 // used instead of refreshing again.
