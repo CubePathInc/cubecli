@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
+	"github.com/CubePathInc/cubecli/internal/gqlread"
 	"github.com/CubePathInc/cubecli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -348,6 +349,13 @@ func showCmd() *cobra.Command {
 			s := output.NewSpinner("Fetching managed database...")
 			s.Start()
 			resp, err := client.Get("/managed-databases/" + args[0])
+			if err == nil {
+				// engine_version, health, metrics_available and nodes come from the metrics store: GraphQL.
+				var state json.RawMessage
+				if state, err = gqlread.ManagedDatabaseState(cmd.Context(), client, args[0]); err == nil {
+					resp, err = gqlread.MergeDetail(resp, state)
+				}
+			}
 			s.Stop()
 			if err != nil {
 				return err
@@ -1011,21 +1019,12 @@ func metricsCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := cmdutil.GetClient(cmd)
 
-			q := url.Values{}
-			if r, _ := cmd.Flags().GetString("range"); r != "" {
-				q.Set("time_range", r)
-			}
-			if m, _ := cmd.Flags().GetStringSlice("metric"); len(m) > 0 {
-				q.Set("metrics", strings.Join(m, ","))
-			}
-			path := fmt.Sprintf("/managed-databases/%s/metrics", args[0])
-			if len(q) > 0 {
-				path += "?" + q.Encode()
-			}
+			timeRange, _ := cmd.Flags().GetString("range")
+			names, _ := cmd.Flags().GetStringSlice("metric")
 
 			s := output.NewSpinner("Fetching metrics...")
 			s.Start()
-			resp, err := client.Get(path)
+			resp, err := gqlread.ManagedDatabaseMetrics(cmd.Context(), client, args[0], timeRange, names)
 			s.Stop()
 			if err != nil {
 				return err
@@ -1037,7 +1036,7 @@ func metricsCmd() *cobra.Command {
 			return output.RenderSeries("Managed Database Metrics", resp)
 		},
 	}
-	cmd.Flags().String("range", "1h", "Time range: 1h, 24h, 7d, 30d...")
+	cmd.Flags().String("range", "1h", "Time range: 1h, 3h, 6h, 12h, 24h, 3d, 7d, 30d")
 	cmd.Flags().StringSlice("metric", nil, "Metrics to fetch (up, latency_ms, connections, queries, buffer_pool_hit_ratio, cpu, memory, disk_read, network_receive...); default all")
 	return cmd
 }

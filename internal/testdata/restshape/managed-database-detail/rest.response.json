@@ -1,0 +1,33 @@
+{
+  "engine_version": "17.5",
+  "health": {
+    "polled_at": 1796117390,
+    "up": true,
+    "role": "primary",
+    "version": "17.5",
+    "uptime_s": 86400,
+    "connections": 12,
+    "max_connections": 100,
+    "threads_running": 2,
+    "data_bytes": 123456789,
+    "latency_ms": 3,
+    "error_kind": "",
+    "nodes_total": 3,
+    "nodes_up": 2,
+    "details": {
+      "idle_in_tx": 0,
+      "lock_waiters": 1,
+      "longest_tx_s": 4,
+      "xid_age": 1200,
+      "wal_archive_ready": 0,
+      "slot_retained_bytes": 0,
+      "last_archived_ts": 1796117300
+    }
+  },
+  "metrics_available": true,
+  "nodes": [
+    {"ordinal": 0, "status": "active", "version": "17.5", "role": "primary", "up": true, "replication_state": null, "lag_seconds": null, "lag_bytes": null, "polled_at": 1796117390},
+    {"ordinal": 1, "status": "active", "version": "17.5", "role": "replica", "up": true, "replication_state": "lagging", "lag_seconds": 12.5, "lag_bytes": 4096, "polled_at": 1796117390},
+    {"ordinal": 2, "status": "active", "version": "17.4", "role": null, "up": false, "replication_state": null, "lag_seconds": null, "lag_bytes": null, "polled_at": null}
+  ]
+}

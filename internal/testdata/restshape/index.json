@@ -515,17 +515,6 @@
       ]
     },
     {
-      "id": "managed-database-metrics",
-      "rest": {
-        "method": "GET",
-        "path": "/managed-databases/{database}/metrics"
-      },
-      "consumers": [
-        "cubecli"
-      ],
-      "note": "REST only: the contract has no ManagedDatabase type yet (F15, after the mdbkc branch), so there is no GraphQL query, variables or answer. Add them when F15 freezes the type."
-    },
-    {
       "id": "object-storage-event-deliveries",
       "rest": {
         "method": "GET",
@@ -567,6 +556,44 @@
       "graphql": {
         "fields": [
           "objectStorageUsage"
+        ]
+      }
+    },
+    {
+      "id": "managed-database-metrics",
+      "rest": {
+        "method": "GET",
+        "path": "/managed-databases/{database}/metrics"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible"
+      ],
+      "note": "The REST `metrics` object (name -> [[ts, value]]) is series[] ({name, unit, points}) of ManagedDatabase.metrics; time_range 1h is TimeRange H1 (only 1h 3h 6h 12h 24h 3d 7d 30d exist) and the `metrics` list is the `metrics` argument (null = the default list of the engine). Same series names. start, end and step are the same. B.2: the route is deleted after F15.",
+      "graphql": {
+        "fields": [
+          "managedDatabase"
+        ]
+      }
+    },
+    {
+      "id": "managed-database-detail",
+      "rest": {
+        "method": "GET",
+        "path": "/managed-databases/{database}"
+      },
+      "consumers": [
+        "cubecli",
+        "ansible"
+      ],
+      "note": "Only the blocks F15 replaces: engine_version, health, metrics_available and nodes (the rest of the detail stays REST: name, plan, endpoint, backups...). camelCase becomes snake_case, polledAt, lastArchivedTs and the other timestamps stay Unix seconds, `details` is a dict in REST holding only the keys the engine has (the null ones of the flat GraphQL type are left out). In ClickHouse and Kafka the fields are the service's, as REST.",
+      "graphql": {
+        "fields": [
+          "managedDatabase"
         ]
       }
     }

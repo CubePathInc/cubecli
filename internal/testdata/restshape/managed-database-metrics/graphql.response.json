@@ -1,0 +1,29 @@
+{
+  "data": {
+    "managedDatabase": {
+      "metrics": {
+        "start": 1796116800,
+        "end": 1796117400,
+        "step": 300,
+        "series": [
+          {
+            "name": "cpu_usage",
+            "unit": "PERCENT",
+            "points": [
+              {"ts": 1796116800, "value": 12.5},
+              {"ts": 1796117100, "value": 14.0}
+            ]
+          },
+          {
+            "name": "connections",
+            "unit": "COUNT",
+            "points": [
+              {"ts": 1796116800, "value": 21},
+              {"ts": 1796117100, "value": 25}
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -438,6 +438,56 @@ func TestContractKubernetes(t *testing.T) {
 	})
 }
 
+func TestContractManagedDatabase(t *testing.T) {
+	t.Run("metrics", func(t *testing.T) {
+		id := "managed-database-metrics"
+		r := readRequest(t, id)
+		vars, err := MDBMetricsVars("5b4a3928-1716-4504-b3a2-918273645546", r.strq("time_range"), strings.Split(r.strq("metrics"), ","))
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertQuery(t, id, queryMDBMetrics)
+		assertVars(t, id, vars)
+		got, err := ShapeMDBMetrics(fixtureData(t, id))
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertBody(t, id, got, nil, nil)
+	})
+	t.Run("detail", func(t *testing.T) {
+		id := "managed-database-detail"
+		assertQuery(t, id, queryMDBState)
+		assertVars(t, id, map[string]any{"uuid": "5b4a3928-1716-4504-b3a2-918273645546"})
+		got, err := ShapeMDBState(fixtureData(t, id))
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertBody(t, id, got, nil, nil)
+	})
+	t.Run("merge keeps the order and the rest of the detail", func(t *testing.T) {
+		got, err := MergeDetail(json.RawMessage(`{"uuid":"u","engine_version":"x","name":"n","nodes":[1]}`), json.RawMessage(`{"engine_version":"8.4.1","health":null,"nodes":[]}`))
+		if err != nil || string(got) != `{"uuid":"u","engine_version":"8.4.1","name":"n","nodes":[],"health":null}` {
+			t.Fatalf("%s %v", got, err)
+		}
+	})
+	t.Run("not found and the store down", func(t *testing.T) {
+		if _, err := ShapeMDBMetrics(json.RawMessage(`{"managedDatabase":null}`)); err == nil || !strings.Contains(err.Error(), "not found") {
+			t.Errorf("err %v", err)
+		}
+		got, err := ShapeMDBState(json.RawMessage(`{"managedDatabase":{"engineVersion":null,"metricsAvailable":false,"health":null,"nodes":[]}}`))
+		if err != nil || string(got) != `{"engine_version":null,"health":null,"metrics_available":false,"nodes":[]}` {
+			t.Errorf("%s %v", got, err)
+		}
+	})
+	t.Run("details of the other engines", func(t *testing.T) {
+		got, err := ShapeMDBState(json.RawMessage(`{"managedDatabase":{"engineVersion":"25.8","metricsAvailable":true,"nodes":[],"health":{"polledAt":5,"up":true,"role":null,"version":"25.8","uptimeS":1,"connections":4,"maxConnections":10,"threadsRunning":0,"dataBytes":9,"latencyMs":1,"errorKind":"","nodesTotal":null,"nodesUp":null,"details":{"queriesRunning":2,"mergesRunning":0,"rdbBgsaveOk":null,"aofWriteOk":true}}}}`))
+		if err != nil || !strings.Contains(string(got), `"role":null`) || !strings.Contains(string(got), `"nodes_total":null`) ||
+			!strings.Contains(string(got), `"details":{"aof_write_ok":true,"queries_running":2,"merges_running":0}`) {
+			t.Errorf("%s %v", got, err)
+		}
+	})
+}
+
 func TestContractObjectStorage(t *testing.T) {
 	t.Run("usage", func(t *testing.T) {
 		id := "object-storage-usage"
@@ -475,7 +525,7 @@ func TestEveryRouteOfCubecliHasACase(t *testing.T) {
 		"cdn-security-events": "", "cdn-security-analytics": "", "ddos-traffic-capture": "", "ddos-traffic-stats": "",
 		"kubernetes-metrics": "", "kubernetes-node-metrics": "", "object-storage-usage": "", "object-storage-event-deliveries": "",
 		"cdn-security-timeline":    "cubecli has no command for the security timeline",
-		"managed-database-metrics": "F15: the contract has no ManagedDatabase type yet; the command keeps the REST route",
+		"managed-database-metrics": "", "managed-database-detail": "",
 	}
 	var index struct {
 		Routes []struct {

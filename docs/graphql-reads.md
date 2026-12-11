@@ -21,12 +21,15 @@ second is pure).
 | `ddos-mitigation traffic capture` | `POST /ddos-mitigation/traffic-capture` | `ddosTrafficCapture` |
 | `ddos-mitigation traffic stats` | `POST /ddos-mitigation/traffic-capture/stats` | `ddosTrafficStats` |
 | `kubernetes metrics [--node]` | `GET /kubernetes/{c}/metrics`, `.../nodes/{n}/metrics` | `KubernetesCluster.metrics`, `KubernetesNode.metrics` |
+| `managed-database metrics` | `GET /managed-databases/{uuid}/metrics` | `ManagedDatabase.metrics` |
+| `managed-database show` (health, nodes) | the blocks `engine_version`, `health`, `metrics_available`, `nodes` of `GET /managed-databases/{uuid}` | `ManagedDatabase.engineVersion`, `health`, `metricsAvailable`, `nodes` |
 | `s3 usage` | `GET /object-storage/usage` | `objectStorageUsage` |
 | `s3 events destination deliveries` | `.../event-destinations/{d}/deliveries` | `objectStorageEventDeliveries` |
 
 There is no fallback to the REST route: if the GraphQL read fails, the command fails with the error of the server
-(`extensions.code` and `reason`, see `graphql-transport.md`). `managed-databases/{uuid}/metrics` stays on REST until
-the contract has the `ManagedDatabase` type (F15). The protected IPs of DDoS capture and the rules of a zone are
+(`extensions.code` and `reason`, see `graphql-transport.md`). `managed-database show` still reads the inventory (name, plan,
+endpoint, backups) from `GET /managed-databases/{uuid}` and puts the four blocks of the metrics store, read from GraphQL, over
+the REST body (same keys, same place; `--json` prints the merge). The protected IPs of DDoS capture and the rules of a zone are
 configuration, not analytics, and stay on REST.
 
 ## What the output keeps and what it loses
@@ -56,6 +59,13 @@ end to end with `--json`. They pass with these differences, which are fields Gra
   server caps a capture at 20 000 packets (`--limit`), not 100 000.
 - `kubernetes metrics --node`: `cpu_usage` (a ratio of the allocatable CPU) becomes `cpu_m` with
   `allocatable.cpuM`, `memory_usage` becomes `mem_bytes`, and the series of the node's server are `vps_<name>`.
+- `managed-database metrics`: `--range` is one of `1h 3h 6h 12h 24h 3d 7d 30d` (the REST route took any `<n>h` or `<n>d`);
+  another value fails before any request. The metrics store being down is a `METRICS_UNAVAILABLE` error (REST answered 200
+  with empty series); an unknown metric name is a 400 from the server. Series the instance has no data for come back empty.
+- `managed-database show`: `health.details` holds the keys the engine has (PostgreSQL, Valkey, ClickHouse, Kafka), the
+  null ones of the flat GraphQL type are left out; for PostgreSQL and Valkey the row keys outside the schema are not served.
+  An instance GraphQL does not know is the 404 of REST, and a GraphQL failure fails the command: the blocks of the REST body
+  are never used as a fallback.
 - `s3 events destination deliveries`: the bucket name is looked up in the bucket list; `available: false` is the 503 it
   used to be.
 - Numbers come back as the server wrote them; a float that was `12980100.0` in the REST body is `12980100`.

@@ -68,14 +68,16 @@ derived that has no GraphQL field is in the note of the route.
 | `POST /ddos-mitigation/traffic-capture/stats` | `ddosTrafficStats` | `ddos-traffic-stats/` | cubecli, go-sdk, node-sdk, php-sdk, python-sdk, ansible, dashboard |
 | `GET /kubernetes/{cluster}/metrics` | `kubernetesCluster` | `kubernetes-metrics/` | cubecli, go-sdk, node-sdk, php-sdk, python-sdk, ansible |
 | `GET /kubernetes/{cluster}/nodes/worker-1/metrics` | `kubernetesCluster` | `kubernetes-node-metrics/` | cubecli, go-sdk, node-sdk, php-sdk, python-sdk, ansible |
-| `GET /managed-databases/{database}/metrics` | none yet (REST only) | `managed-database-metrics/` | cubecli |
+| `GET /managed-databases/{database}/metrics` | `managedDatabase` | `managed-database-metrics/` | cubecli, go-sdk, node-sdk, php-sdk, python-sdk, ansible |
+| `GET /managed-databases/{database}` | `managedDatabase` | `managed-database-detail/` | cubecli, ansible |
 | `GET /object-storage/event-destinations/{destination}/deliveries` | `objectStorageEventDeliveries` | `object-storage-event-deliveries/` | cubecli, go-sdk, node-sdk, php-sdk, python-sdk, dashboard |
 | `GET /object-storage/usage` | `objectStorageUsage` | `object-storage-usage/` | cubecli, go-sdk, node-sdk, php-sdk, python-sdk, terraform, ansible, skills, dashboard |
 | `GET /tools/network-latency` | `networkLatency` | `tools-network-latency/` | web-v2 |
 
 Routes of annex B that have no external consumer (`rule-impact`, `attack-incidents`, the five DNS `metrics/*`,
 `protected-ips`) are not here: only the dashboard and the MCP read them and they have their own tests.
-`managed-database-metrics` is REST only until F15 adds the `ManagedDatabase` type to the contract.
+`managed-database-metrics` and `managed-database-detail` (F15) are not in the frozen F4-F6 contract: they are the public type
+`ManagedDatabase` of cubepath-graphql `cdnlogs-f15-graphql`. `managed-database-detail` has only the blocks that type replaces.
 
 ## How to copy them
 
@@ -200,7 +202,11 @@ The node is one element of KubernetesCluster.nodes (filter by name in the client
 
 ### `managed-database-metrics`
 
-REST only: the contract has no ManagedDatabase type yet (F15, after the mdbkc branch), so there is no GraphQL query, variables or answer. Add them when F15 freezes the type.
+The REST `metrics` object (name -> [[ts, value]]) is series[] ({name, unit, points}) of ManagedDatabase.metrics; time_range 1h is TimeRange H1 (only 1h 3h 6h 12h 24h 3d 7d 30d exist) and the `metrics` list is the `metrics` argument (null = the default list of the engine). Same series names. start, end and step are the same. B.2: the route is deleted after F15.
+
+### `managed-database-detail`
+
+Only the blocks F15 replaces: engine_version, health, metrics_available and nodes (the rest of the detail stays REST: name, plan, endpoint, backups...). camelCase becomes snake_case, polledAt, lastArchivedTs and the other timestamps stay Unix seconds, `details` is a dict in REST holding only the keys the engine has (the null ones of the flat GraphQL type are left out). In ClickHouse and Kafka the fields are the service's, as REST.
 
 ### `object-storage-event-deliveries`
 

@@ -1,0 +1,5 @@
+query ManagedDatabaseMetrics($uuid: ID!, $range: TimeRange!, $metrics: [String!]) {
+  managedDatabase(uuid: $uuid) {
+    metrics(range: $range, metrics: $metrics) { start end step series { name unit points { ts value } } }
+  }
+}

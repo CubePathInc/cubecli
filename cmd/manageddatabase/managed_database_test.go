@@ -1,12 +1,16 @@
 package manageddatabase
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/CubePathInc/cubecli/internal/api"
 	"github.com/CubePathInc/cubecli/internal/cmdtest"
+	"github.com/CubePathInc/cubecli/internal/restfix"
 )
 
 func TestCreateBody(t *testing.T) {
@@ -68,15 +72,26 @@ func TestUpdateBackup(t *testing.T) {
 	}
 }
 
+// answers serves the REST detail and, to /graphql, the state of the instance (the blocks of the metrics store).
+func answers(rest, graphql string) cmdtest.RequestResponder {
+	return func(r cmdtest.Request) (int, string) {
+		if r.Path == "/graphql" {
+			return 200, graphql
+		}
+		return 200, rest
+	}
+}
+
 func TestShowNewResponse(t *testing.T) {
 	body := `{"uuid":"md-1","project_id":12,"name":"app-db","label":null,"engine":"mysql","version":"8.4","topology":"replication","replicas":1,"status":"active",
 "endpoint_host":"abcd1234.cubemdb.io","endpoint_port":3306,
 "plan":{"uuid":"p","name":"mdb-1","description":null,"engine":"mysql","cpu":2,"memory_gb":4,"storage_gb":50,"max_replicas":1,"price_per_hour":0.01},
 "location":{"id":1,"location_name":"bcn-1","description":null},
-"backup_enabled":true,"backup_schedule_cron":"0 5 * * *","backup_hour_utc":5,"backup_retention_days":9,"billing_type":"hourly","protected":false,"updated_at":"2026-10-17T10:00:00",
-"health":{"polled_at":1,"up":true,"role":"primary","version":"8.4.11","uptime_s":10,"connections":3,"max_connections":150,"threads_running":1,"data_bytes":null,"latency_ms":2,"error_kind":"","nodes_total":1,"nodes_up":1},
-"metrics_available":true}`
-	out, _, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 200, body }, "show", "md-1")
+"backup_enabled":true,"backup_schedule_cron":"0 5 * * *","backup_hour_utc":5,"backup_retention_days":9,"billing_type":"hourly","protected":false,"updated_at":"2026-10-17T10:00:00"}`
+	state := `{"data":{"managedDatabase":{"engineVersion":"8.4.11","metricsAvailable":true,
+"health":{"polledAt":1,"up":true,"role":"primary","version":"8.4.11","uptimeS":10,"connections":3,"maxConnections":150,"threadsRunning":1,"dataBytes":null,"latencyMs":2,"errorKind":"","nodesTotal":1,"nodesUp":1,"details":null},
+"nodes":[]}}}`
+	out, reqs, err := cmdtest.RunR(t, NewCmd(), answers(body, state), "show", "md-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,12 +100,100 @@ func TestShowNewResponse(t *testing.T) {
 			t.Fatalf("missing %q in %s", want, out)
 		}
 	}
+	if len(reqs) != 2 || reqs[0].Path != "/managed-databases/md-1" || reqs[1].Path != "/graphql" || reqs[1].Vars()["uuid"] != "md-1" {
+		t.Fatalf("requests %+v", reqs)
+	}
 	// No health yet (not measured) must not fail.
-	out, _, err = cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
-		return 200, strings.Replace(body, `"health":{`, `"health_x":{`, 1)
-	}, "show", "md-1")
+	out, _, err = cmdtest.RunR(t, NewCmd(), answers(body, `{"data":{"managedDatabase":{"engineVersion":null,"metricsAvailable":true,"health":null,"nodes":[]}}}`), "show", "md-1")
 	if err != nil || !strings.Contains(out, "not measured yet") {
 		t.Fatalf("err %v out %s", err, out)
+	}
+	// The metrics store is down: said so, the inventory is still shown.
+	out, _, err = cmdtest.RunR(t, NewCmd(), answers(body, `{"data":{"managedDatabase":{"engineVersion":null,"metricsAvailable":false,"health":null,"nodes":[]}}}`), "show", "md-1")
+	if err != nil || !strings.Contains(out, "unavailable (metrics database unreachable)") {
+		t.Fatalf("err %v out %s", err, out)
+	}
+	// An instance GraphQL does not know is the 404 of the REST route; there is no fallback to the blocks of the REST body.
+	_, _, err = cmdtest.RunR(t, NewCmd(), answers(body, `{"data":{"managedDatabase":null}}`), "show", "md-1")
+	if err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("err %v", err)
+	}
+	_, _, err = cmdtest.RunR(t, NewCmd(), answers(body, `{"data":null,"errors":[{"message":"nope","extensions":{"code":"NOT_FOUND"}}]}`), "show", "md-1")
+	if err == nil {
+		t.Fatal("a GraphQL error must fail the command")
+	}
+}
+
+func TestShowGivesTheRESTBlocksFromGraphQL(t *testing.T) {
+	fx := restfix.Load(t, "managed-database-detail")
+	rest := `{"uuid":"md-1","name":"app-db","engine":"postgresql","version":"17","replicas":3,"status":"active","engine_version":"STALE","health":{"up":false},"nodes":[],"metrics_available":false,"protected":false}`
+	out, reqs, err := cmdtest.RunR(t, NewCmd(), answers(rest, fx.GraphQL), "show", "md-1", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := cmdtest.Last(reqs).Vars(); v["uuid"] != "md-1" || len(v) != 1 {
+		t.Fatalf("variables %v", v)
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	want := fx.RestObject(t)
+	for _, k := range []string{"engine_version", "health", "metrics_available", "nodes"} {
+		if !restfix.EqualValues(got[k], want[k]) {
+			t.Errorf("%s: got %v want %v", k, got[k], want[k])
+		}
+	}
+	if got["name"] != "app-db" || got["protected"] != false {
+		t.Errorf("the inventory of the detail was touched: %v", got)
+	}
+	// Same key order as the REST body: the keys it had keep their place.
+	if i, j := strings.Index(out, `"engine_version"`), strings.Index(out, `"protected"`); i < 0 || j < 0 || i > j {
+		t.Errorf("key order: %s", out)
+	}
+}
+
+func TestMetricsGiveTheRESTOutput(t *testing.T) {
+	fx := restfix.Load(t, "managed-database-metrics")
+	out, reqs, err := cmdtest.RunR(t, NewCmd(), func(cmdtest.Request) (int, string) { return 200, fx.GraphQL },
+		"metrics", "5b4a3928-1716-4504-b3a2-918273645546", "--metric", "cpu_usage,connections", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reqs) != 1 || reqs[0].Path != "/graphql" {
+		t.Fatalf("requests %+v", reqs)
+	}
+	if v := reqs[0].Vars(); !restfix.EqualValues(v, fx.Variables) {
+		t.Errorf("variables %v, want %v", v, fx.Variables)
+	}
+	restfix.Equal(t, fx.ID, out, fx.Rest)
+}
+
+func TestMetricsRangesAndErrors(t *testing.T) {
+	ok := func(cmdtest.Request) (int, string) {
+		return 200, `{"data":{"managedDatabase":{"metrics":{"start":1,"end":2,"step":30,"series":[{"name":"up","unit":"RATIO","points":[]}]}}}}`
+	}
+	out, reqs, err := cmdtest.RunR(t, NewCmd(), ok, "metrics", "md-1", "--range", "7d", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := cmdtest.Last(reqs).Vars(); v["range"] != "D7" || v["metrics"] != nil || !strings.Contains(out, `"up": []`) {
+		t.Fatalf("got %v %s", v, out)
+	}
+	// A range GraphQL has no enum for fails before any request.
+	if _, reqs, err = cmdtest.RunR(t, NewCmd(), nil, "metrics", "md-1", "--range", "2h"); err == nil || len(reqs) != 0 {
+		t.Fatalf("err %v reqs %d", err, len(reqs))
+	}
+	_, _, err = cmdtest.RunR(t, NewCmd(), func(cmdtest.Request) (int, string) { return 200, `{"data":{"managedDatabase":null}}` }, "metrics", "md-1")
+	if err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("err %v", err)
+	}
+	_, _, err = cmdtest.RunR(t, NewCmd(), func(cmdtest.Request) (int, string) {
+		return 200, `{"data":null,"errors":[{"message":"Metric 'x' is not supported.","extensions":{"code":"BAD_USER_INPUT"}}]}`
+	}, "metrics", "md-1", "--metric", "x")
+	var a *api.APIError
+	if !errors.As(err, &a) || a.StatusCode != 400 {
+		t.Fatalf("err %T %v", err, err)
 	}
 }
 
@@ -200,12 +303,12 @@ func TestShowHighAvailability(t *testing.T) {
 	body := `{"uuid":"md-1","project_id":12,"name":"app-db","engine":"mysql","version":"8.4","topology":"mgr","replicas":3,"status":"active",
 "endpoint_host":"abcd1234.cubemdb.io","read_host":"abcd1234-ro.cubemdb.io","endpoint_port":3306,
 "plan":{"name":"mdb-1","cpu":2,"memory_gb":4,"storage_gb":50,"price_per_hour":0.01},
-"location":{"location_name":"bcn-1"},"backup_hour_utc":5,"backup_retention_days":9,"billing_type":"hourly","protected":false,"updated_at":"2026-10-17T10:00:00",
-"nodes":[{"ordinal":0,"status":"active","role":"primary","up":true,"replication_state":null,"lag_seconds":null},
-{"ordinal":1,"status":"active","role":"replica","up":true,"replication_state":"lagging","lag_seconds":12.5},
-{"ordinal":2,"status":"active","role":null,"up":false,"replication_state":null,"lag_seconds":null}],
-"metrics_available":true}`
-	out, _, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 200, body }, "show", "md-1")
+"location":{"location_name":"bcn-1"},"backup_hour_utc":5,"backup_retention_days":9,"billing_type":"hourly","protected":false,"updated_at":"2026-10-17T10:00:00"}`
+	state := `{"data":{"managedDatabase":{"engineVersion":"8.4.11","metricsAvailable":true,"health":null,"nodes":[
+{"ordinal":0,"status":"active","version":"8.4.11","role":"primary","up":true,"replicationState":null,"lagSeconds":null,"lagBytes":null,"polledAt":1},
+{"ordinal":1,"status":"active","version":"8.4.11","role":"replica","up":true,"replicationState":"lagging","lagSeconds":12.5,"lagBytes":null,"polledAt":1},
+{"ordinal":2,"status":"active","version":null,"role":null,"up":false,"replicationState":null,"lagSeconds":null,"lagBytes":null,"polledAt":null}]}}}`
+	out, _, err := cmdtest.RunR(t, NewCmd(), answers(body, state), "show", "md-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,9 +321,9 @@ func TestShowHighAvailability(t *testing.T) {
 
 func TestShowSingleNodeHasNoReadEndpointNorNodeTable(t *testing.T) {
 	body := `{"uuid":"md-1","name":"app-db","engine":"mysql","version":"8.4","replicas":1,"status":"active",
-"endpoint_host":"abcd1234.cubemdb.io","read_host":"abcd1234-ro.cubemdb.io","endpoint_port":3306,"plan":{"name":"mdb-1"},"location":{},
-"nodes":[{"ordinal":0,"status":"active","role":"primary","up":true}]}`
-	out, _, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 200, body }, "show", "md-1")
+"endpoint_host":"abcd1234.cubemdb.io","read_host":"abcd1234-ro.cubemdb.io","endpoint_port":3306,"plan":{"name":"mdb-1"},"location":{}}`
+	state := `{"data":{"managedDatabase":{"engineVersion":null,"metricsAvailable":true,"health":null,"nodes":[{"ordinal":0,"status":"active","version":null,"role":"primary","up":true,"replicationState":null,"lagSeconds":null,"lagBytes":null,"polledAt":1}]}}}`
+	out, _, err := cmdtest.RunR(t, NewCmd(), answers(body, state), "show", "md-1")
 	if err != nil {
 		t.Fatal(err)
 	}

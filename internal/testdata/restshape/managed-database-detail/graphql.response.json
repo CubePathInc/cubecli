@@ -1,0 +1,26 @@
+{
+  "data": {
+    "managedDatabase": {
+      "engineVersion": "17.5",
+      "metricsAvailable": true,
+      "health": {
+        "polledAt": 1796117390, "up": true, "role": "primary", "version": "17.5", "uptimeS": 86400,
+        "connections": 12, "maxConnections": 100, "threadsRunning": 2, "dataBytes": 123456789, "latencyMs": 3,
+        "errorKind": "", "nodesTotal": 3, "nodesUp": 2,
+        "details": {
+          "idleInTx": 0, "lockWaiters": 1, "longestTxS": 4, "xidAge": 1200, "walArchiveReady": 0, "slotRetainedBytes": 0,
+          "lastArchivedTs": 1796117300, "memoryUsed": null, "memoryMax": null, "blockedClients": null, "keys": null,
+          "connectedReplicas": null, "rdbChanges": null, "rdbLastSaveTs": null, "rdbBgsaveOk": null, "aofWriteOk": null,
+          "masterLinkOk": null, "queriesRunning": null, "mergesRunning": null, "maxPartsPerPartition": null,
+          "memoryTracking": null, "memoryResident": null, "topics": null, "partitions": null, "groups": null,
+          "lagMax": null, "lagTotal": null, "logBytes": null
+        }
+      },
+      "nodes": [
+        {"ordinal": 0, "status": "active", "version": "17.5", "role": "primary", "up": true, "replicationState": null, "lagSeconds": null, "lagBytes": null, "polledAt": 1796117390},
+        {"ordinal": 1, "status": "active", "version": "17.5", "role": "replica", "up": true, "replicationState": "lagging", "lagSeconds": 12.5, "lagBytes": 4096, "polledAt": 1796117390},
+        {"ordinal": 2, "status": "active", "version": "17.4", "role": null, "up": false, "replicationState": null, "lagSeconds": null, "lagBytes": null, "polledAt": null}
+      ]
+    }
+  }
+}
