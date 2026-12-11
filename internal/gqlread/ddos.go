@@ -41,9 +41,19 @@ type CaptureFilter struct {
 	Limit                            int // 0 is the server default
 }
 
+// endUnix is the end of a window in whole seconds, rounded up: the REST routes took the end as sent, and cutting the
+// fraction off would leave out the last second of the window.
+func endUnix(t time.Time) int64 {
+	u := t.Unix()
+	if t.Nanosecond() > 0 {
+		u++
+	}
+	return u
+}
+
 // CaptureVars builds the DdosCaptureFilter variable.
 func CaptureVars(f CaptureFilter) map[string]any {
-	filter := map[string]any{"startTime": f.Start.Unix(), "endTime": f.End.Unix(), "destinationIp": f.DestinationIP}
+	filter := map[string]any{"startTime": f.Start.Unix(), "endTime": endUnix(f.End), "destinationIp": f.DestinationIP}
 	set := func(key string, v []string) {
 		if len(v) > 0 {
 			filter[key] = v
@@ -117,7 +127,7 @@ func StatsVars(start, end time.Time, ips []string, interval string) (map[string]
 	if !ok {
 		return nil, badInput("invalid interval %q: use 10s, 30s, 1m, 5m, 15m or 1h", interval)
 	}
-	filter := map[string]any{"startTime": start.Unix(), "endTime": end.Unix(), "interval": enum}
+	filter := map[string]any{"startTime": start.Unix(), "endTime": endUnix(end), "interval": enum}
 	if len(ips) > 0 {
 		filter["destinationIps"] = ips
 	}
