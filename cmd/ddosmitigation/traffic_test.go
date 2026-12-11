@@ -31,7 +31,8 @@ func TestTrafficCaptureGivesTheRESTOutput(t *testing.T) {
 
 func TestTrafficCaptureTable(t *testing.T) {
 	fx := restfix.Load(t, "ddos-traffic-capture")
-	out, _, err := cmdtest.RunR(t, NewCmd(), graphqlAnswer(fx.GraphQL), "traffic", "capture", "192.0.2.50", "--since", "10m")
+	out, _, err := cmdtest.RunR(t, NewCmd(), graphqlAnswer(fx.GraphQL), "traffic", "capture", "192.0.2.50",
+		"--start", "2026-12-01T09:00:00Z", "--end", "2026-12-01T09:05:00Z")
 	if err != nil {
 		t.Fatal(err)
 	}
