@@ -6,37 +6,47 @@ import (
 	"testing"
 
 	"github.com/CubePathInc/cubecli/internal/cmdtest"
+	"github.com/CubePathInc/cubecli/internal/gqlread"
 )
 
 func TestEventsQueryAndOutput(t *testing.T) {
-	out, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
-		return 200, `{"events":[{"timestamp":"2026-11-25T10:00:00Z","action":"blocked","reason":"blocked_ip","rule_name":"office","status":403,"client_ip":null,"country":"ES","asn":1,"host":"a.example.com","method":"GET","path":"/x","request_id":"r1"}],"next_cursor":"c2","retention_days":30,"visitor_data_visible":false}`
-	}, "events", "z1", "--minutes", "1440", "--action", "blocked", "--country", "es", "--asn", "64500", "--path-prefix", "/admin")
+	out, reqs, err := cmdtest.RunR(t, NewCmd(), gqlResponder(map[string]string{
+		"cdnSecurityEvents": `{"data":{"cdnSecurityEvents":{"events":[{"timestampMs":1795600800000,"clientIp":null,"country":"ES","asn":1,"asnOrg":"x","host":"a.example.com","method":"GET","path":"/x","status":403,"userAgent":null,"blockReason":"blocked_ip","rule":"","requestId":"r1","pop":"BCN","ja4":null,"wouldRule":"","wouldReason":""}],"nextCursor":{"timestampMs":1795600800000,"requestId":"r1"},"visitorDataVisible":false}}}`,
+	}, nil), "events", "z1", "--minutes", "1440", "--action", "blocked", "--country", "es", "--asn", "64500", "--path-prefix", "/admin")
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := cmdtest.Last(reqs)
-	for _, want := range []string{"minutes=1440", "action=blocked", "country=ES", "asn=64500", "path_prefix=%2Fadmin", "limit=50"} {
-		if r.Method != http.MethodGet || !strings.Contains(r.Path, want) || !strings.HasPrefix(r.Path, "/cdn/zones/z1/security-events?") {
-			t.Fatalf("missing %s in %s", want, r.Path)
-		}
+	filter, _ := r.Vars()["filter"].(map[string]any)
+	if r.Method != http.MethodPost || r.Path != "/graphql" || r.Vars()["minutes"] != 1440.0 || r.Vars()["limit"] != 50.0 ||
+		filter["country"] != "ES" || filter["asn"] != 64500.0 || filter["pathPrefix"] != "/admin" {
+		t.Fatalf("got %s %s", r.Path, r.Raw)
 	}
-	if !strings.Contains(out, "blocked_ip") || !strings.Contains(out, "--cursor c2") {
+	cursor := gqlread.EncodeCursor(1795600800000, "r1")
+	if !strings.Contains(out, "blocked_ip") || !strings.Contains(out, "2026-11-25T10:00:00.000Z") || !strings.Contains(out, "--cursor "+cursor) {
 		t.Fatalf("got %s", out)
 	}
 }
 
 func TestEventsAllFollowsTheCursor(t *testing.T) {
+	cursor := gqlread.EncodeCursor(1795600800000, "r1")
 	calls := 0
-	_, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
-		calls++
-		if strings.Contains(p, "cursor=c2") {
-			return 200, `{"events":[],"next_cursor":null}`
+	_, reqs, err := cmdtest.RunR(t, NewCmd(), func(r cmdtest.Request) (int, string) {
+		if r.Path != "/graphql" {
+			return 200, `[]`
 		}
-		return 200, `{"events":[],"next_cursor":"c2"}`
+		calls++
+		if r.Vars()["after"] != nil {
+			return 200, `{"data":{"cdnSecurityEvents":{"events":[],"nextCursor":null,"visitorDataVisible":true}}}`
+		}
+		return 200, `{"data":{"cdnSecurityEvents":{"events":[],"nextCursor":{"timestampMs":1795600800000,"requestId":"r1"},"visitorDataVisible":true}}}`
 	}, "events", "z1", "--all")
-	if err != nil || len(reqs) != 2 {
+	if err != nil || calls != 2 {
 		t.Fatalf("calls %d err %v", calls, err)
+	}
+	after, _ := cmdtest.Last(reqs).Vars()["after"].(map[string]any)
+	if after["timestampMs"] != 1795600800000.0 || after["requestId"] != "r1" {
+		t.Fatalf("the second page must continue from the cursor %s, got %v", cursor, after)
 	}
 }
 
@@ -98,13 +108,22 @@ func TestZoneUpdateManagedWaf(t *testing.T) {
 }
 
 func TestMetricsWaf(t *testing.T) {
-	out, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
-		return 200, `{"ruleset":"core@2026.11-1","evaluated":10,"flagged":2,"would_block":1,"skipped":0,"top_rules":[{"rule_id":"942100","category":"sqli","hits":2}],"top_paths":[],"top_countries":[]}`
-	}, "metrics", "waf", "z1", "--minutes", "120")
+	out, reqs, err := cmdtest.RunR(t, NewCmd(), gqlResponder(map[string]string{
+		"cdnWafSummary": `{"data":{"summary":{"evaluated":10,"flagged":2,"wouldBlock":1,"blocked":0,"skipped":0,"ruleset":"core@2026.11-1","notes":[]},"rules":[{"ruleId":"942100","category":"sqli","description":null,"hits":2}],"paths":[],"countries":[]}}`,
+	}, nil), "metrics", "waf", "z1", "--minutes", "120")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := cmdtest.Last(reqs); r.Path != "/cdn/zones/z1/metrics/waf?minutes=120" || !strings.Contains(out, "942100") {
-		t.Fatalf("got %s %s", r.Path, out)
+	if v := cmdtest.Last(reqs).Vars(); v["zoneUuid"] != "z1" || v["minutes"] != 120.0 || !strings.Contains(out, "942100") {
+		t.Fatalf("got %v %s", v, out)
+	}
+}
+
+func TestMetricsWafEventsFilters(t *testing.T) {
+	_, reqs, err := cmdtest.RunR(t, NewCmd(), gqlResponder(map[string]string{"cdnWafEvents": `{"data":{"cdnWafEvents":[]}}`}, nil),
+		"metrics", "waf-events", "z1", "--minutes", "30", "--limit", "5", "--min-score", "5", "--rule-id", "942100")
+	v := cmdtest.Last(reqs).Vars()
+	if err != nil || v["minScore"] != 5.0 || v["ruleId"] != "942100" || v["limit"] != 5.0 {
+		t.Fatalf("got %v %v", err, v)
 	}
 }

@@ -134,7 +134,7 @@ the range and the stored size its latest value. --json prints every point.`,
 			uuid, err := resolveBucket(client, args[0])
 			var data json.RawMessage
 			if err == nil {
-				data, err = client.GraphQL(bucketMetricsQuery(parts), map[string]interface{}{"uuid": uuid, "range": timeRange})
+				data, err = client.Query(cmd.Context(), bucketMetricsQuery(parts), map[string]interface{}{"uuid": uuid, "range": timeRange})
 			}
 			s.Stop()
 			var apiErr *api.APIError

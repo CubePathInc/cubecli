@@ -1,0 +1,46 @@
+{
+  "data": {
+    "ddosTrafficCapture": [
+      {
+        "tsUs": 1796118062123456,
+        "node": "xdp-bcn-01",
+        "srcIp": "198.51.100.20",
+        "dstIp": "192.0.2.50",
+        "srcCountry": "DE",
+        "srcPort": 40123,
+        "dstPort": 53,
+        "protocol": "UDP",
+        "mitigationName": "udp-amp-dns",
+        "isDrop": true,
+        "packetLen": 512,
+        "ttl": 57,
+        "sampleRate": 1000,
+        "tcpFlags": null,
+        "icmpType": null,
+        "icmpCode": null,
+        "payloadLen": 470,
+        "payload": "000100000001000000000000"
+      },
+      {
+        "tsUs": 1796118062900001,
+        "node": "xdp-bcn-01",
+        "srcIp": "203.0.113.9",
+        "dstIp": "192.0.2.50",
+        "srcCountry": "US",
+        "srcPort": 51000,
+        "dstPort": 443,
+        "protocol": "TCP",
+        "mitigationName": null,
+        "isDrop": false,
+        "packetLen": 60,
+        "ttl": 52,
+        "sampleRate": 1000,
+        "tcpFlags": "SYN",
+        "icmpType": null,
+        "icmpCode": null,
+        "payloadLen": null,
+        "payload": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "data": {
+    "cdnBandwidthByRegion": [
+      {
+        "region": "Europe",
+        "bandwidth": 21000000000,
+        "requests": 540000
+      },
+      {
+        "region": "North America",
+        "bandwidth": 12400000000,
+        "requests": 330100
+      },
+      {
+        "region": "South America",
+        "bandwidth": 3400000000,
+        "requests": 98000
+      },
+      {
+        "region": "Asia",
+        "bandwidth": 1600000000,
+        "requests": 45000
+      }
+    ]
+  }
+}

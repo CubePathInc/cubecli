@@ -189,3 +189,32 @@ func TestQueryStopsWhenTheContextEnds(t *testing.T) {
 		t.Fatalf("got %v after %s", err, time.Since(start))
 	}
 }
+
+func TestQueryNotFoundIs404(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{"baremetal":null},"errors":[{"message":"Resource not found.","extensions":{"code":"NOT_FOUND"}}]}`))
+	}))
+	defer srv.Close()
+
+	_, err := NewClient(srv.URL, "t").Query(context.Background(), "{ x }", nil)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusNotFound || apiErr.Detail != "Resource not found." {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestRESTRequestsNameTheClient(t *testing.T) {
+	var ua, client string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ua, client = r.Header.Get("User-Agent"), r.Header.Get(ClientHeader)
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+
+	if _, err := NewClient(srv.URL, "t").Get("/x"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(ua, "CubeCLI/") || client != ClientID() || !strings.HasPrefix(client, "cubecli/") {
+		t.Fatalf("User-Agent %q, %s %q", ua, ClientHeader, client)
+	}
+}

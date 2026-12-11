@@ -37,8 +37,11 @@ What every operation gets:
   `errors.As(err, &apiErr)` still works.
 - An HTTP failure with no GraphQL body (a 502 from a proxy) is an `*api.APIError`, as with REST.
 
-`Client.GraphQL` (no context, no headers, no extensions) is the older helper that `baremetal` and `object-storage
-metrics` use; it is left as it is until they move to `Query`.
+`Client.GraphQL`, the older helper without a context, headers or extensions, is gone: `baremetal sensors` and
+`s3 bucket metrics` use `Query`. The REST client sends the same `User-Agent` and `X-CubePath-Client` headers.
+
+The analytics, security, DDoS capture, Kubernetes metrics and Object Storage usage and deliveries commands read through
+this transport too, via `internal/gqlread`: see `graphql-reads.md`.
 
 Printing text a third party wrote (paths, names, headers, error messages that echo input): use `output.SafeText(s, escapeBackslash)`
 or, for a whole CSV/NDJSON document, `output.SafeExport(s)`.

@@ -1,0 +1,91 @@
+{
+  "data": {
+    "objectStorageUsage": {
+      "period": "2026-11",
+      "since": 1793491200,
+      "until": 1796083200,
+      "metricsAvailable": true,
+      "totalCost": 0.0643,
+      "projectedCost": 0.0643,
+      "tiers": [
+        {
+          "tier": {
+            "uuid": "0f0e0d0c-0b0a-4908-8706-050403020100",
+            "slug": "standard",
+            "name": "Standard",
+            "media": "ssd"
+          },
+          "storageGibHours": 2160.0,
+          "storageGibMonth": 3.0,
+          "egressBytes": 52428800,
+          "cdnBytes": 10485760,
+          "classARequests": 1500,
+          "classBRequests": 45100,
+          "classBCdnRequests": 9000,
+          "replicationEgressBytes": 1048576,
+          "cost": 0.0643,
+          "projectedCost": 0.0643,
+          "freeTier": {
+            "storageGbMonth": {
+              "included": 5.0,
+              "used": 3.0
+            },
+            "egressGb": {
+              "included": 50.0,
+              "used": 0.05
+            },
+            "requests": {
+              "included": 100000.0,
+              "used": 55000.0
+            }
+          }
+        }
+      ],
+      "buckets": [
+        {
+          "uuid": "a1b2c3d4-0000-4000-8000-00000000b001",
+          "name": "assets-prod",
+          "status": "active",
+          "projectId": "12",
+          "tierUuid": "0f0e0d0c-0b0a-4908-8706-050403020100",
+          "storageGibHours": 1440.0,
+          "storageGibMonth": 2.0,
+          "egressBytes": 52428800,
+          "cdnBytes": 10485760,
+          "classARequests": 1200,
+          "classBRequests": 45000,
+          "classBCdnRequests": 9000,
+          "replicationEgressBytes": 0,
+          "cost": 0.0432,
+          "tags": [
+            {
+              "key": "env",
+              "value": "prod"
+            }
+          ]
+        },
+        {
+          "uuid": "a1b2c3d4-0000-4000-8000-00000000b002",
+          "name": "backups",
+          "status": "active",
+          "projectId": null,
+          "tierUuid": "0f0e0d0c-0b0a-4908-8706-050403020100",
+          "storageGibHours": 720.0,
+          "storageGibMonth": 1.0,
+          "egressBytes": 0,
+          "cdnBytes": 0,
+          "classARequests": 300,
+          "classBRequests": 100,
+          "classBCdnRequests": 0,
+          "replicationEgressBytes": 1048576,
+          "cost": 0.0211,
+          "tags": []
+        }
+      ],
+      "availableMonths": [
+        "2026-11",
+        "2026-10"
+      ]
+    }
+  }
+}

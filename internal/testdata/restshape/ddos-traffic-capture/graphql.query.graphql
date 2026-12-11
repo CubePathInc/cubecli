@@ -1,0 +1,6 @@
+query DdosTrafficCapture($filter: DdosCaptureFilter!) {
+  ddosTrafficCapture(filter: $filter) {
+    tsUs node srcIp dstIp srcCountry srcPort dstPort protocol mitigationName isDrop packetLen ttl sampleRate
+    tcpFlags icmpType icmpCode payloadLen payload
+  }
+}

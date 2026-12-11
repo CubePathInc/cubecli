@@ -1,0 +1,21 @@
+{
+  "from": "2026-12-01T09:29:30Z",
+  "to": "2026-12-01T09:59:30Z",
+  "data": [
+    {
+      "extension": "js",
+      "requests": 305000,
+      "bandwidth": 8600000000
+    },
+    {
+      "extension": "webp",
+      "requests": 210000,
+      "bandwidth": 17000000000
+    },
+    {
+      "extension": "css",
+      "requests": 150000,
+      "bandwidth": 1200000000
+    }
+  ]
+}

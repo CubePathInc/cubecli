@@ -1,0 +1,3 @@
+query CdnMetricsPops($zoneUuid: ID!, $minutes: Int!) {
+  cdnPops(zoneUuid: $zoneUuid, minutes: $minutes) { pop requests bandwidth cacheHitPct }
+}

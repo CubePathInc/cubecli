@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -70,8 +71,12 @@ func (f *fakeAPI) handler(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && r.URL.Path == "/object-storage/buckets":
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"detail":"Bucket is being created","uuid":"` + bucketUUID + `","name":"photos","status":"pending","endpoint":"https://eu.cubestorage.io"}`))
-	case r.Method == http.MethodGet && r.URL.Path == "/object-storage/usage":
-		_, _ = w.Write([]byte(`{"period":"2026-09","metrics_available":false,"total_cost":0.0012,"projected_cost":0.0013,"tiers":[{"tier":{"name":"Infrequent Access"},"storage_gib_month":null,"cost":0.0012,"free_tier":{"storage_gb_month":{"included":5,"used":null}}}],"buckets":[]}`))
+	case r.Method == http.MethodPost && r.URL.Path == "/graphql" && strings.Contains(fmt.Sprint(body["query"]), "objectStorageUsage("):
+		_, _ = w.Write([]byte(`{"data":{"objectStorageUsage":{"period":"2026-09","since":1788220800,"until":1790812800,"metricsAvailable":false,"totalCost":0.0012,"projectedCost":0.0013,"availableMonths":["2026-09"],
+			"tiers":[{"tier":{"uuid":"t1","slug":"infrequent_access","name":"Infrequent Access","media":"hdd"},"storageGibHours":null,"storageGibMonth":null,"egressBytes":null,"cdnBytes":null,"classARequests":null,"classBRequests":null,"classBCdnRequests":null,"replicationEgressBytes":null,"cost":0.0012,"projectedCost":0.0013,
+			"freeTier":{"storageGbMonth":{"included":5,"used":null},"egressGb":{"included":50,"used":null},"requests":{"included":20000,"used":null}}}],"buckets":[]}}}`))
+	case r.Method == http.MethodPost && r.URL.Path == "/graphql" && strings.Contains(fmt.Sprint(body["query"]), "objectStorageEventDeliveries("):
+		_, _ = w.Write([]byte(`{"data":{"objectStorageEventDeliveries":{"available":true,"deliveries":[{"tsMs":1790964001250,"eventId":"evt_1","deliveryId":"dlv_1","eventType":"object.created","bucketUuid":"` + bucketUUID + `","ruleUuid":"` + ruleUUID + `","objectKey":"incoming/a.jpg","attempt":2,"status":"FAILED","httpStatus":500,"latencyMs":120,"error":"HTTP 500"}]}}}`))
 	case r.Method == http.MethodPost && r.URL.Path == "/graphql":
 		_, _ = w.Write([]byte(`{"data":{"objectStorageBucket":{"uuid":"` + bucketUUID + `","name":"photos","storageMeasuredAt":1759400000,
 			"storage":{"start":1,"end":2,"step":3600,"series":[{"name":"size_bytes","unit":"BYTES","points":[{"ts":1,"value":1024},{"ts":2,"value":2048}]}]},
@@ -103,8 +108,6 @@ func (f *fakeAPI) handler(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`[{"uuid":"` + destUUID + `","name":"uploads-hook","type":"webhook","url_masked":"https://example.com/***","notificator":null,"payload_format":"cubepath","status":"active","rules_count":1}]`))
 	case (r.Method == http.MethodPost && (r.URL.Path == "/object-storage/event-destinations" || r.URL.Path == "/object-storage/event-destinations/"+destUUID+"/rotate-secret")):
 		_, _ = w.Write([]byte(`{"destination":{"uuid":"` + destUUID + `","name":"uploads-hook","type":"webhook","url_masked":"https://example.com/***","payload_format":"cubepath","status":"active","rules_count":0},"signing_secret":"whsec_S3cretS3cretS3cretS3cretS3cr","previous_secret_expires_at":"2026-10-03T10:00:00"}`))
-	case r.Method == http.MethodGet && r.URL.Path == "/object-storage/event-destinations/"+destUUID+"/deliveries":
-		_, _ = w.Write([]byte(`{"deliveries":[{"ts":"2026-10-02T10:00:00.250","ts_ms":1790964001250,"event_id":"evt_1","delivery_id":"dlv_1","event_type":"object.created","bucket_uuid":"` + bucketUUID + `","bucket_name":"photos","rule_uuid":"` + ruleUUID + `","object_key":"incoming/a.jpg","attempt":2,"status":"failed","http_status":500,"latency_ms":120,"error":"HTTP 500"}],"next_before":1790964001250}`))
 	case r.Method == http.MethodGet && r.URL.Path == "/object-storage/buckets/"+bucketUUID+"/event-rules":
 		_, _ = w.Write([]byte(`[{"uuid":"` + ruleUUID + `","name":"on-created","bucket_uuid":"` + bucketUUID + `","destination":{"uuid":"` + destUUID + `","name":"uploads-hook","type":"webhook"},"events":["object.created"],"prefix":"incoming/","suffix":"","enabled":true,"status":"active","error_message":null}]`))
 	case r.Method == http.MethodPost && r.URL.Path == "/object-storage/buckets/"+bucketUUID+"/event-rules":
@@ -487,8 +490,8 @@ func TestUsageQueryAndMissingMetrics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := last(reqs).Path; got != "/object-storage/usage?period=2026-08&tier=infrequent_access" {
-		t.Fatalf("path %s", got)
+	if r := last(reqs); r.Method != http.MethodPost || r.Path != "/graphql" || r.Body["variables"].(map[string]interface{})["period"] != "2026-08" || r.Body["variables"].(map[string]interface{})["tier"] != "infrequent_access" {
+		t.Fatalf("request %+v", r)
 	}
 	if !strings.Contains(out, "$0.0012") {
 		t.Fatalf("stdout misses the cost:\n%s", out)
@@ -616,8 +619,9 @@ func TestUsageTagFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := last(reqs).Path; got != "/object-storage/usage?tag=env%3Dprod" {
-		t.Fatalf("path %s", got)
+	vars := last(reqs).Body["variables"].(map[string]interface{})
+	if tags, _ := vars["tag"].([]interface{}); last(reqs).Path != "/graphql" || len(tags) != 1 || tags[0] != "env=prod" {
+		t.Fatalf("variables %v", vars)
 	}
 }
 

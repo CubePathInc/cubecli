@@ -1,0 +1,8 @@
+{
+  "method": "GET",
+  "path": "/object-storage/event-destinations/7d1e5c52-0b8a-4f3e-8c4d-9a6b2e1f0c33/deliveries",
+  "query": {
+    "limit": 2
+  },
+  "status": 200
+}

@@ -1,0 +1,3 @@
+query CdnMetricsTopCountries($zoneUuid: ID!, $minutes: Int!, $limit: Int!) {
+  cdnTopCountries(zoneUuid: $zoneUuid, minutes: $minutes, limit: $limit) { country requests bandwidth }
+}

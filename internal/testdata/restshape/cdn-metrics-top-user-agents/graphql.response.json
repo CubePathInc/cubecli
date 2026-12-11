@@ -1,0 +1,22 @@
+{
+  "data": {
+    "cdnTopUserAgents": [
+      {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) ExampleBrowser/120.0",
+        "requests": 310000
+      },
+      {
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) ExampleBrowser/17.1",
+        "requests": 205000
+      },
+      {
+        "userAgent": "ExampleBot/2.1 (+https://bot.example/info)",
+        "requests": 88000
+      },
+      {
+        "userAgent": "curl/8.5.0",
+        "requests": 41000
+      }
+    ]
+  }
+}

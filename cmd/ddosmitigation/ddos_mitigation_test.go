@@ -128,7 +128,7 @@ func TestTimeWindow(t *testing.T) {
 	now := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
 	_ = cmd.Flags().Set("since", "15m")
 	start, end, err := timeWindow(cmd, now)
-	if err != nil || start != "2026-09-30T11:45:00Z" || end != "2026-09-30T12:00:00Z" {
+	if err != nil || start != time.Date(2026, 9, 30, 11, 45, 0, 0, time.UTC) || end != now {
 		t.Fatalf("got %s %s %v", start, end, err)
 	}
 	_ = cmd.Flags().Set("start", "2026-09-30T13:00:00Z")

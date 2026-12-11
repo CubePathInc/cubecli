@@ -3,9 +3,9 @@ package kubernetes
 import (
 	"encoding/json"
 	"fmt"
-	"net/url"
 
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
+	"github.com/CubePathInc/cubecli/internal/gqlread"
 	"github.com/CubePathInc/cubecli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -27,17 +27,20 @@ latency) or, with --node, a node's readiness and usage plus its server's.`,
 			timeRange, _ := cmd.Flags().GetString("range")
 			node, _ := cmd.Flags().GetString("node")
 
-			path := "/kubernetes/" + args[0] + "/metrics"
 			title := "Cluster Metrics"
 			if node != "" {
-				path = "/kubernetes/" + args[0] + "/nodes/" + url.PathEscape(node) + "/metrics"
 				title = fmt.Sprintf("Node %s Metrics", node)
 			}
-			path += "?time_range=" + url.QueryEscape(timeRange)
 
 			s := output.NewSpinner("Fetching metrics...")
 			s.Start()
-			resp, err := client.Get(path)
+			var resp json.RawMessage
+			var err error
+			if node != "" {
+				resp, err = gqlread.NodeMetrics(cmd.Context(), client, args[0], node, timeRange)
+			} else {
+				resp, err = gqlread.ClusterMetrics(cmd.Context(), client, args[0], timeRange)
+			}
 			s.Stop()
 			if err != nil {
 				return err

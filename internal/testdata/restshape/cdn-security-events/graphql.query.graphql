@@ -1,0 +1,10 @@
+query CdnSecurityEvents($zoneUuid: ID!, $minutes: Int!, $limit: Int!) {
+  cdnSecurityEvents(zoneUuid: $zoneUuid, minutes: $minutes, limit: $limit) {
+    events {
+      timestampMs clientIp country asn asnOrg host method path status userAgent blockReason rule
+      requestId pop ja4 wouldRule wouldReason
+    }
+    nextCursor { timestampMs requestId }
+    visitorDataVisible
+  }
+}

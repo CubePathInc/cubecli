@@ -1,0 +1,8 @@
+{
+  "method": "GET",
+  "path": "/cdn/zones/3f0c9b1e-5a6d-4c7e-9f21-0a1b2c3d4e5f/metrics/status-codes",
+  "query": {
+    "minutes": 30
+  },
+  "status": 200
+}

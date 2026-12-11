@@ -1,0 +1,50 @@
+{
+  "start_time": "2026-12-01T09:00:00+00:00",
+  "end_time": "2026-12-01T09:02:00+00:00",
+  "interval": "1m",
+  "total_pass": 23500,
+  "total_drop": 55000,
+  "total_packets": 78500,
+  "dropped_packets": 55000,
+  "edge_available": true,
+  "buckets": [
+    {
+      "timestamp": "2026-12-01T09:00:00+00:00",
+      "pass_count": 12000,
+      "drop_count": 3000,
+      "pass_bytes": 9000000,
+      "drop_bytes": 2400000,
+      "pass_pps": 200.0,
+      "drop_pps": 50.0,
+      "pass_bps": 1200000.0,
+      "drop_bps": 320000.0,
+      "total_count": 15000,
+      "total_bytes": 18000000,
+      "total_pps": 250.0,
+      "total_bps": 2400000.0,
+      "dropped_count": 3000,
+      "dropped_bytes": 9000000,
+      "dropped_pps": 50.0,
+      "dropped_bps": 1200000.0
+    },
+    {
+      "timestamp": "2026-12-01T09:01:00+00:00",
+      "pass_count": 11500,
+      "drop_count": 52000,
+      "pass_bytes": 8600000,
+      "drop_bytes": 41000000,
+      "pass_pps": 191.67,
+      "drop_pps": 866.67,
+      "pass_bps": 1146666.67,
+      "drop_bps": 5466666.67,
+      "total_count": 63500,
+      "total_bytes": 50000000,
+      "total_pps": 1058.33,
+      "total_bps": 6666666.67,
+      "dropped_count": 52000,
+      "dropped_bytes": 41400000,
+      "dropped_pps": 866.67,
+      "dropped_bps": 5520000.0
+    }
+  ]
+}

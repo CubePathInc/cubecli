@@ -1,0 +1,34 @@
+{
+  "data": {
+    "cdnSecurityTimeline": [
+      {
+        "ts": 1796116800,
+        "blocked": 3000,
+        "challenged": 700,
+        "monitored": 0,
+        "rateLimited": 4000
+      },
+      {
+        "ts": 1796117400,
+        "blocked": 4100,
+        "challenged": 800,
+        "monitored": 0,
+        "rateLimited": 3000
+      },
+      {
+        "ts": 1796118000,
+        "blocked": 3200,
+        "challenged": 500,
+        "monitored": 0,
+        "rateLimited": 2400
+      },
+      {
+        "ts": 1796118600,
+        "blocked": 800,
+        "challenged": 600,
+        "monitored": 0,
+        "rateLimited": 1600
+      }
+    ]
+  }
+}

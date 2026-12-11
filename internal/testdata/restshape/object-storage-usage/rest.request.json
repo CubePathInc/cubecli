@@ -1,0 +1,8 @@
+{
+  "method": "GET",
+  "path": "/object-storage/usage",
+  "query": {
+    "period": "2026-11"
+  },
+  "status": 200
+}

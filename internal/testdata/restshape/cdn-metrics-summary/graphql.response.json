@@ -1,0 +1,33 @@
+{
+  "data": {
+    "cdnSummary": {
+      "totalRequests": 1013100,
+      "totalBandwidth": 38400000000,
+      "cacheHitRate": 83.33,
+      "errorRate": 1.42,
+      "cacheHits": 800000,
+      "cacheMisses": 160000,
+      "cacheHitBytes": 30000000000,
+      "cacheMissBytes": 6000000000,
+      "cacheByteHitRate": 83.33,
+      "error4xxRate": 1.1,
+      "error5xxRate": 0.32,
+      "from": 1796117370,
+      "to": 1796119170,
+      "previous": {
+        "from": 1796115570,
+        "to": 1796117370,
+        "totalRequests": 902000,
+        "totalBandwidth": 33000000000,
+        "cacheHitRate": 81.9,
+        "errorRate": 1.61
+      },
+      "delta": {
+        "totalRequestsPct": 12.32,
+        "totalBandwidthPct": 16.36,
+        "cacheHitRatePp": 1.43,
+        "errorRatePp": -0.19
+      }
+    }
+  }
+}

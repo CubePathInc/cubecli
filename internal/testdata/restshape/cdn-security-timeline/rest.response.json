@@ -1,0 +1,30 @@
+[
+  {
+    "ts": "2026-12-01T09:20:00Z",
+    "blocked": 3000,
+    "challenged": 700,
+    "monitored": 0,
+    "rate_limited": 4000
+  },
+  {
+    "ts": "2026-12-01T09:30:00Z",
+    "blocked": 4100,
+    "challenged": 800,
+    "monitored": 0,
+    "rate_limited": 3000
+  },
+  {
+    "ts": "2026-12-01T09:40:00Z",
+    "blocked": 3200,
+    "challenged": 500,
+    "monitored": 0,
+    "rate_limited": 2400
+  },
+  {
+    "ts": "2026-12-01T09:50:00Z",
+    "blocked": 800,
+    "challenged": 600,
+    "monitored": 0,
+    "rate_limited": 1600
+  }
+]

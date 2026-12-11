@@ -1,0 +1,51 @@
+{
+  "data": {
+    "cdnSecurityEvents": {
+      "events": [
+        {
+          "timestampMs": 1796118072345,
+          "clientIp": "192.0.2.10",
+          "country": "ES",
+          "asn": 64496,
+          "asnOrg": "Example Broadband SA",
+          "host": "www.shop.example",
+          "method": "GET",
+          "path": "/wp-login.php",
+          "status": 403,
+          "userAgent": "python-requests/2.31.0",
+          "blockReason": "blocked_ip",
+          "rule": "",
+          "requestId": "req-0001-a",
+          "pop": "BCN",
+          "ja4": "t13d1516h2_8daaf6152771_e5627efa2ab1",
+          "wouldRule": "",
+          "wouldReason": ""
+        },
+        {
+          "timestampMs": 1796118001120,
+          "clientIp": "198.51.100.77",
+          "country": "US",
+          "asn": 64497,
+          "asnOrg": "Example Mobile Ltd",
+          "host": "www.shop.example",
+          "method": "POST",
+          "path": "/api/login",
+          "status": 429,
+          "userAgent": "curl/8.5.0",
+          "blockReason": "rate_limit",
+          "rule": "",
+          "requestId": "req-0002-b",
+          "pop": "AMS",
+          "ja4": "",
+          "wouldRule": "",
+          "wouldReason": ""
+        }
+      ],
+      "nextCursor": {
+        "timestampMs": 1796118001120,
+        "requestId": "req-0002-b"
+      },
+      "visitorDataVisible": true
+    }
+  }
+}

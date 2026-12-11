@@ -1,0 +1,3 @@
+query CdnMetricsFileExtensions($zoneUuid: ID!, $minutes: Int!, $limit: Int!) {
+  cdnFileExtensions(zoneUuid: $zoneUuid, minutes: $minutes, limit: $limit) { extension requests bandwidth }
+}

@@ -1,0 +1,3 @@
+query CdnMetricsTopJa4($zoneUuid: ID!, $minutes: Int!, $limit: Int!) {
+  cdnTopJa4(zoneUuid: $zoneUuid, minutes: $minutes, limit: $limit) { ja4 requests userAgent }
+}

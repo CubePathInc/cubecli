@@ -1,0 +1,8 @@
+query CdnMetricsWaf($zoneUuid: ID!, $minutes: Int!) {
+  summary: cdnWafSummary(zoneUuid: $zoneUuid, minutes: $minutes) {
+    evaluated flagged wouldBlock blocked skipped ruleset notes
+  }
+  rules: cdnWafRules(zoneUuid: $zoneUuid, minutes: $minutes, limit: 20) { ruleId category description hits }
+  paths: cdnWafPaths(zoneUuid: $zoneUuid, minutes: $minutes, limit: 20) { path hits }
+  countries: cdnWafCountries(zoneUuid: $zoneUuid, minutes: $minutes, limit: 20) { country hits }
+}

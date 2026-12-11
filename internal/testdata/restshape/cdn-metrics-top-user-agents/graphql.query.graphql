@@ -1,0 +1,3 @@
+query CdnMetricsTopUserAgents($zoneUuid: ID!, $minutes: Int!, $limit: Int!) {
+  cdnTopUserAgents(zoneUuid: $zoneUuid, minutes: $minutes, limit: $limit) { userAgent requests }
+}

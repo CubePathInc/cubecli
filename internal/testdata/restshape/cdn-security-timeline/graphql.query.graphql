@@ -1,0 +1,5 @@
+query CdnSecurityTimeline($zoneUuid: ID!, $minutes: Int!, $bucketSeconds: Int!) {
+  cdnSecurityTimeline(zoneUuid: $zoneUuid, minutes: $minutes, bucketSeconds: $bucketSeconds) {
+    ts blocked challenged monitored rateLimited
+  }
+}

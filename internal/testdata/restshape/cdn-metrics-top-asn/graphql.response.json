@@ -1,0 +1,30 @@
+{
+  "data": {
+    "cdnTopAsns": [
+      {
+        "asn": 64496,
+        "organization": "Example Broadband SA",
+        "requests": 180000,
+        "bandwidth": 6100000000
+      },
+      {
+        "asn": 64497,
+        "organization": "Example Mobile Ltd",
+        "requests": 150000,
+        "bandwidth": 4900000000
+      },
+      {
+        "asn": 64498,
+        "organization": "Example Hosting GmbH",
+        "requests": 90000,
+        "bandwidth": 3300000000
+      },
+      {
+        "asn": 64499,
+        "organization": "Example Cable BV",
+        "requests": 70000,
+        "bandwidth": 2000000000
+      }
+    ]
+  }
+}

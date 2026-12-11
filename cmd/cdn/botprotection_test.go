@@ -78,17 +78,19 @@ func TestSecurityLevelRejectsBadLevels(t *testing.T) {
 }
 
 func TestSecurityTopQueryAndOutput(t *testing.T) {
-	out, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
-		return 200, `{"data":[{"key":"bot_tool_ua","label":"Bot protection","events":10,"blocked":6,"challenged":2,"monitored":1,"rate_limited":1}]}`
-	}, "security-top", "z1", "--by", "reason", "--minutes", "1440", "--limit", "5")
+	out, reqs, err := cmdtest.RunR(t, NewCmd(), gqlResponder(map[string]string{
+		"cdnSecurityTop": `{"data":{"cdnSecurityTop":[{"key":"bot_tool_ua","label":"Bot protection","events":10,"blocked":6,"challenged":2,"monitored":1,"rateLimited":1}]}}`,
+	}, nil), "security-top", "z1", "--by", "reason", "--minutes", "1440", "--limit", "5")
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := cmdtest.Last(reqs)
-	for _, want := range []string{"by=reason", "minutes=1440", "limit=5"} {
-		if r.Method != http.MethodGet || !strings.HasPrefix(r.Path, "/cdn/zones/z1/security-analytics?") || !strings.Contains(r.Path, want) {
-			t.Fatalf("missing %s in %s", want, r.Path)
-		}
+	if r.Method != http.MethodPost || r.Path != "/graphql" || len(reqs) != 1 {
+		t.Fatalf("got %s %s", r.Method, r.Path)
+	}
+	v := r.Vars()
+	if v["zoneUuid"] != "z1" || v["by"] != "REASON" || v["minutes"] != 1440.0 || v["limit"] != 5.0 {
+		t.Fatalf("variables %v", v)
 	}
 	if !strings.Contains(out, "bot_tool_ua") {
 		t.Fatalf("got %s", out)
@@ -106,18 +108,20 @@ func TestSecurityTopRejectsBadFlags(t *testing.T) {
 		}
 	}
 	for _, by := range securityTopBy {
-		if _, _, err := cmdtest.Run(t, NewCmd(), nil, "security-top", "z1", "--by", by); err != nil {
+		respond := gqlResponder(map[string]string{"cdnSecurityTop": `{"data":{"cdnSecurityTop":[]}}`}, nil)
+		if _, _, err := cmdtest.RunR(t, NewCmd(), respond, "security-top", "z1", "--by", by); err != nil {
 			t.Fatalf("%s: %v", by, err)
 		}
 	}
 }
 
 func TestEventsAcceptsMonitored(t *testing.T) {
-	_, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
-		return 200, `{"events":[],"next_cursor":null}`
-	}, "events", "z1", "--action", "monitored")
-	if err != nil || !strings.Contains(cmdtest.Last(reqs).Path, "action=monitored") {
-		t.Fatalf("got %v", err)
+	_, reqs, err := cmdtest.RunR(t, NewCmd(), gqlResponder(map[string]string{
+		"cdnSecurityEvents": `{"data":{"cdnSecurityEvents":{"events":[],"nextCursor":null,"visitorDataVisible":true}}}`,
+	}, nil), "events", "z1", "--action", "monitored")
+	filter, _ := cmdtest.Last(reqs).Vars()["filter"].(map[string]any)
+	if actions, _ := filter["actions"].([]any); err != nil || len(actions) != 1 || actions[0] != "monitored" {
+		t.Fatalf("got %v %v", err, filter)
 	}
 }
 

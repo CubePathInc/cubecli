@@ -68,7 +68,6 @@ func TestEventsDestinationRoutesByName(t *testing.T) {
 		{[]string{"delete", "uploads-hook", "--force"}, http.MethodDelete, base},
 		{[]string{"rotate-secret", destUUID, "--force"}, http.MethodPost, base + "/rotate-secret"},
 		{[]string{"test", "uploads-hook"}, http.MethodPost, base + "/test"},
-		{[]string{"deliveries", "uploads-hook", "--status", "failed", "--limit", "10", "--before", "2026-10-01T00:00:00"}, http.MethodGet, base + "/deliveries?before=1790812800000&limit=10&status=failed"},
 	}
 	for _, c := range cases {
 		out, reqs, err := run(t, append([]string{"s3", "events", "destination"}, c.args...)...)
@@ -84,9 +83,23 @@ func TestEventsDestinationRoutesByName(t *testing.T) {
 		if c.args[0] == "rotate-secret" && !strings.Contains(out, "whsec_S3cretS3cretS3cretS3cretS3cr") {
 			t.Fatalf("rotate stdout:\n%s", out)
 		}
-		if c.args[0] == "deliveries" && (!strings.Contains(out, "incoming/a.jpg") || !strings.Contains(out, "photos") || !strings.Contains(out, "--before 1790964001250")) {
-			t.Fatalf("deliveries stdout:\n%s", out)
-		}
+	}
+}
+
+func TestEventsDeliveriesReadGraphQL(t *testing.T) {
+	out, reqs, err := run(t, "s3", "events", "destination", "deliveries", "uploads-hook", "--status", "failed", "--limit", "1", "--before", "2026-10-01T00:00:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := last(reqs)
+	vars, _ := r.Body["variables"].(map[string]interface{})
+	if r.Method != http.MethodPost || r.Path != "/graphql" || vars["destinationUuid"] != destUUID || vars["status"] != "FAILED" ||
+		vars["limit"] != 1.0 || vars["before"] != 1790812800000.0 {
+		t.Fatalf("got %+v", r)
+	}
+	// The bucket name comes from the bucket list: the answer has only the uuid.
+	if !strings.Contains(out, "incoming/a.jpg") || !strings.Contains(out, "photos") || !strings.Contains(out, "failed") || !strings.Contains(out, "--before 1790964001250") {
+		t.Fatalf("deliveries stdout:\n%s", out)
 	}
 }
 

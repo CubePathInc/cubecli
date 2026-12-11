@@ -1,0 +1,19 @@
+query ObjectStorageUsage($period: String, $projectId: ID, $tier: String, $tag: [String!]) {
+  objectStorageUsage(period: $period, projectId: $projectId, tier: $tier, tag: $tag) {
+    period since until metricsAvailable totalCost projectedCost availableMonths
+    tiers {
+      tier { uuid slug name media }
+      storageGibHours storageGibMonth egressBytes cdnBytes classARequests classBRequests classBCdnRequests
+      replicationEgressBytes cost projectedCost
+      freeTier {
+        storageGbMonth { included used }
+        egressGb { included used }
+        requests { included used }
+      }
+    }
+    buckets {
+      uuid name status projectId tierUuid storageGibHours storageGibMonth egressBytes cdnBytes classARequests
+      classBRequests classBCdnRequests replicationEgressBytes cost tags { key value }
+    }
+  }
+}

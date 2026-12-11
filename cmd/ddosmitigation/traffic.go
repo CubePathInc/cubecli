@@ -4,18 +4,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
+	"github.com/CubePathInc/cubecli/internal/gqlread"
 	"github.com/CubePathInc/cubecli/internal/output"
 	"github.com/spf13/cobra"
 )
 
-const timeLayout = "2006-01-02T15:04:05Z"
-
 // timeWindow resolves --start/--end (RFC 3339) or --since (a duration back from now).
-func timeWindow(cmd *cobra.Command, now time.Time) (string, string, error) {
+func timeWindow(cmd *cobra.Command, now time.Time) (time.Time, time.Time, error) {
 	startStr, _ := cmd.Flags().GetString("start")
 	endStr, _ := cmd.Flags().GetString("end")
 	since, _ := cmd.Flags().GetDuration("since")
@@ -24,7 +22,7 @@ func timeWindow(cmd *cobra.Command, now time.Time) (string, string, error) {
 	if endStr != "" {
 		t, err := time.Parse(time.RFC3339, endStr)
 		if err != nil {
-			return "", "", fmt.Errorf("invalid --end %q: use RFC 3339, e.g. 2026-09-30T10:00:00Z", endStr)
+			return time.Time{}, time.Time{}, fmt.Errorf("invalid --end %q: use RFC 3339, e.g. 2026-09-30T10:00:00Z", endStr)
 		}
 		end = t.UTC()
 	}
@@ -32,14 +30,14 @@ func timeWindow(cmd *cobra.Command, now time.Time) (string, string, error) {
 	if startStr != "" {
 		t, err := time.Parse(time.RFC3339, startStr)
 		if err != nil {
-			return "", "", fmt.Errorf("invalid --start %q: use RFC 3339, e.g. 2026-09-30T09:00:00Z", startStr)
+			return time.Time{}, time.Time{}, fmt.Errorf("invalid --start %q: use RFC 3339, e.g. 2026-09-30T09:00:00Z", startStr)
 		}
 		start = t.UTC()
 	}
 	if !start.Before(end) {
-		return "", "", fmt.Errorf("the start of the window must be before its end")
+		return time.Time{}, time.Time{}, fmt.Errorf("the start of the window must be before its end")
 	}
-	return start.Format(timeLayout), end.Format(timeLayout), nil
+	return start, end, nil
 }
 
 func addWindowFlags(cmd *cobra.Command) {
@@ -92,42 +90,16 @@ func trafficCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			body := map[string]interface{}{
-				"start_time":     start,
-				"end_time":       end,
-				"destination_ip": args[0],
-			}
-			lists := map[string]string{
-				"source":         "include_src_ips",
-				"exclude-source": "exclude_src_ips",
-				"protocol":       "include_protocols",
-				"action":         "include_actions",
-				"tcp-flag":       "include_tcp_flags",
-			}
-			for flag, field := range lists {
-				if v, _ := cmd.Flags().GetStringSlice(flag); len(v) > 0 {
-					up := splitList(v)
-					for i := range up {
-						if field != "include_src_ips" && field != "exclude_src_ips" {
-							up[i] = strings.ToUpper(up[i])
-						}
-					}
-					body[field] = up
-				}
-			}
-			if v, _ := cmd.Flags().GetIntSlice("dst-port"); len(v) > 0 {
-				body["include_dst_ports"] = v
-			}
-			if v, _ := cmd.Flags().GetIntSlice("src-port"); len(v) > 0 {
-				body["include_src_ports"] = v
-			}
-			if limit, _ := cmd.Flags().GetInt("limit"); limit > 0 {
-				body["limit"] = limit
-			}
+			f := gqlread.CaptureFilter{Start: start, End: end, DestinationIP: args[0]}
+			f.IncludeSrcIPs, f.ExcludeSrcIPs = splitList(flagStrings(cmd, "source")), splitList(flagStrings(cmd, "exclude-source"))
+			f.IncludeProtocols, f.IncludeActions, f.IncludeTCPFlags = splitList(flagStrings(cmd, "protocol")), splitList(flagStrings(cmd, "action")), splitList(flagStrings(cmd, "tcp-flag"))
+			f.IncludeDstPorts, _ = cmd.Flags().GetIntSlice("dst-port")
+			f.IncludeSrcPorts, _ = cmd.Flags().GetIntSlice("src-port")
+			f.Limit, _ = cmd.Flags().GetInt("limit")
 
 			s := output.NewSpinner("Capturing traffic...")
 			s.Start()
-			resp, err := client.Post("/ddos-mitigation/traffic-capture", body)
+			resp, err := gqlread.Capture(cmd.Context(), client, f)
 			s.Stop()
 			if err != nil {
 				return err
@@ -171,7 +143,7 @@ func trafficCmd() *cobra.Command {
 	captureCmd.Flags().StringSlice("tcp-flag", nil, "Only packets with these TCP flags (SYN, ACK, FIN, RST...)")
 	captureCmd.Flags().IntSlice("dst-port", nil, "Only these destination ports")
 	captureCmd.Flags().IntSlice("src-port", nil, "Only these source ports")
-	captureCmd.Flags().Int("limit", 1000, "Maximum packets to return (1-100000)")
+	captureCmd.Flags().Int("limit", 1000, "Maximum packets to return (1-20000)")
 
 	statsCmd := &cobra.Command{
 		Use:   "stats [destination_ip_or_cidr...]",
@@ -183,16 +155,10 @@ func trafficCmd() *cobra.Command {
 				return err
 			}
 			interval, _ := cmd.Flags().GetString("interval")
-			body := map[string]interface{}{
-				"start_time":      start,
-				"end_time":        end,
-				"destination_ips": append([]string{}, args...),
-				"interval":        interval,
-			}
 
 			s := output.NewSpinner("Fetching traffic statistics...")
 			s.Start()
-			resp, err := client.Post("/ddos-mitigation/traffic-capture/stats", body)
+			resp, err := gqlread.Stats(cmd.Context(), client, start, end, args, interval)
 			s.Stop()
 			if err != nil {
 				return err
@@ -230,4 +196,9 @@ func trafficCmd() *cobra.Command {
 
 	trafficCmd.AddCommand(protectedCmd, captureCmd, statsCmd)
 	return trafficCmd
+}
+
+func flagStrings(cmd *cobra.Command, name string) []string {
+	v, _ := cmd.Flags().GetStringSlice(name)
+	return v
 }

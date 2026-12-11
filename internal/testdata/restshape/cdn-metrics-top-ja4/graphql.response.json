@@ -1,0 +1,21 @@
+{
+  "data": {
+    "cdnTopJa4": [
+      {
+        "ja4": "t13d1516h2_8daaf6152771_e5627efa2ab1",
+        "requests": 310000,
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) ExampleBrowser/120.0"
+      },
+      {
+        "ja4": "t13d1517h2_8daaf6152771_b0da82dd1658",
+        "requests": 205000,
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) ExampleBrowser/17.1"
+      },
+      {
+        "ja4": "t13d311100_e8f1e7e78f70_d41ae481755e",
+        "requests": 41000,
+        "userAgent": "curl/8.5.0"
+      }
+    ]
+  }
+}

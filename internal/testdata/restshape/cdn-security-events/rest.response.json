@@ -1,0 +1,49 @@
+{
+  "events": [
+    {
+      "timestamp": "2026-12-01T09:41:12.345Z",
+      "action": "blocked",
+      "reason": "blocked_ip",
+      "rule_kind": "system",
+      "rule_uuid": null,
+      "rule_name": null,
+      "rule_type": null,
+      "status": 403,
+      "client_ip": "192.0.2.10",
+      "user_agent": "python-requests/2.31.0",
+      "ja4": "t13d1516h2_8daaf6152771_e5627efa2ab1",
+      "country": "ES",
+      "asn": 64496,
+      "asn_org": "Example Broadband SA",
+      "host": "www.shop.example",
+      "method": "GET",
+      "path": "/wp-login.php",
+      "request_id": "req-0001-a",
+      "pop": "BCN"
+    },
+    {
+      "timestamp": "2026-12-01T09:40:01.120Z",
+      "action": "rate_limited",
+      "reason": "rate_limit",
+      "rule_kind": "system",
+      "rule_uuid": null,
+      "rule_name": null,
+      "rule_type": null,
+      "status": 429,
+      "client_ip": "198.51.100.77",
+      "user_agent": "curl/8.5.0",
+      "ja4": null,
+      "country": "US",
+      "asn": 64497,
+      "asn_org": "Example Mobile Ltd",
+      "host": "www.shop.example",
+      "method": "POST",
+      "path": "/api/login",
+      "request_id": "req-0002-b",
+      "pop": "AMS"
+    }
+  ],
+  "next_cursor": "eyJ0IjoxNzk2MTE4MDAxMTIwLCJpIjoicmVxLTAwMDItYiJ9",
+  "retention_days": 30,
+  "visitor_data_visible": true
+}

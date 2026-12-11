@@ -1,0 +1,13 @@
+{
+  "method": "POST",
+  "path": "/ddos-mitigation/traffic-capture/stats",
+  "body": {
+    "start_time": "2026-12-01T09:00:00Z",
+    "end_time": "2026-12-01T09:02:00Z",
+    "destination_ips": [
+      "192.0.2.50"
+    ],
+    "interval": "1m"
+  },
+  "status": 200
+}

@@ -3,12 +3,12 @@ package cdn
 import (
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
+	"github.com/CubePathInc/cubecli/internal/gqlread"
 	"github.com/CubePathInc/cubecli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -156,14 +156,25 @@ others the IP column is "-".`,
 			var events []securityEvent
 			var raw []json.RawMessage
 			var next string
+			if _, err := eventsParams(cmd, args[0], cursor); err != nil {
+				return err
+			}
+			// The rules are read once: the events name the matcher the edge used, and the zone's rules give it its name.
+			s := output.NewSpinner("Fetching security events...")
+			s.Start()
+			rules, err := gqlread.LoadRules(client, args[0])
+			s.Stop()
+			if err != nil {
+				return err
+			}
 			for page := 0; page < maxPages; page++ {
-				q, err := eventsQuery(cmd, cursor)
+				params, err := eventsParams(cmd, args[0], cursor)
 				if err != nil {
 					return err
 				}
 				s := output.NewSpinner("Fetching security events...")
 				s.Start()
-				resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/security-events?%s", args[0], q))
+				resp, err := gqlread.Events(cmd.Context(), client, params, rules)
 				s.Stop()
 				if err != nil {
 					return err
@@ -229,41 +240,32 @@ others the IP column is "-".`,
 	parent.AddCommand(cmd)
 }
 
-func eventsQuery(cmd *cobra.Command, cursor string) (string, error) {
-	q := url.Values{}
-	minutes, _ := cmd.Flags().GetInt("minutes")
-	limit, _ := cmd.Flags().GetInt("limit")
+func eventsParams(cmd *cobra.Command, zone, cursor string) (gqlread.EventsParams, error) {
+	f := cmd.Flags()
+	minutes, _ := f.GetInt("minutes")
+	limit, _ := f.GetInt("limit")
 	if minutes < 1 || minutes > 43200 {
-		return "", fmt.Errorf("--minutes must be 1 to 43200")
+		return gqlread.EventsParams{}, fmt.Errorf("--minutes must be 1 to 43200")
 	}
 	if limit < 1 || limit > 200 {
-		return "", fmt.Errorf("--limit must be 1 to 200")
+		return gqlread.EventsParams{}, fmt.Errorf("--limit must be 1 to 200")
 	}
-	q.Set("minutes", strconv.Itoa(minutes))
-	q.Set("limit", strconv.Itoa(limit))
-	if cursor != "" {
-		q.Set("cursor", cursor)
-	}
-	action, _ := cmd.Flags().GetString("action")
+	action, _ := f.GetString("action")
 	switch action {
 	case "", "blocked", "rate_limited", "challenged", "monitored":
 	default:
-		return "", fmt.Errorf("--action must be blocked, rate_limited, challenged or monitored")
+		return gqlread.EventsParams{}, fmt.Errorf("--action must be blocked, rate_limited, challenged or monitored")
 	}
-	for flag, key := range map[string]string{"action": "action", "reason": "reason", "rule": "rule_uuid", "client-ip": "client_ip", "path-prefix": "path_prefix", "request-id": "request_id"} {
-		if v, _ := cmd.Flags().GetString(flag); v != "" {
-			q.Set(key, v)
-		}
-	}
-	if v, _ := cmd.Flags().GetString("country"); v != "" {
-		q.Set("country", strings.ToUpper(v))
-	}
-	for _, flag := range []string{"asn", "status"} {
-		if v, _ := cmd.Flags().GetInt(flag); v != 0 {
-			q.Set(flag, strconv.Itoa(v))
-		}
-	}
-	return q.Encode(), nil
+	p := gqlread.EventsParams{Zone: zone, Minutes: minutes, Limit: limit, Cursor: cursor, Action: action}
+	p.Reason, _ = f.GetString("reason")
+	p.RuleUUID, _ = f.GetString("rule")
+	p.ClientIP, _ = f.GetString("client-ip")
+	p.PathPrefix, _ = f.GetString("path-prefix")
+	p.RequestID, _ = f.GetString("request-id")
+	p.Country, _ = f.GetString("country")
+	p.ASN, _ = f.GetInt("asn")
+	p.Status, _ = f.GetInt("status")
+	return p, nil
 }
 
 // addWafMetricsCmds adds `cdn metrics waf` and `cdn metrics waf-events`.
@@ -281,7 +283,7 @@ does not inspect the body and does not evaluate what is served from cache.`,
 			minutes, _ := cmd.Flags().GetInt("minutes")
 			s := output.NewSpinner("Fetching managed WAF metrics...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/waf?minutes=%d", args[0], minutes))
+			resp, err := gqlread.Waf(cmd.Context(), client, args[0], minutes)
 			s.Stop()
 			if err != nil {
 				return err
@@ -351,16 +353,11 @@ does not inspect the body and does not evaluate what is served from cache.`,
 			client := cmdutil.GetClient(cmd)
 			minutes, _ := cmd.Flags().GetInt("minutes")
 			limit, _ := cmd.Flags().GetInt("limit")
-			q := url.Values{"minutes": {strconv.Itoa(minutes)}, "limit": {strconv.Itoa(limit)}}
-			if v, _ := cmd.Flags().GetInt("min-score"); v > 0 {
-				q.Set("min_score", strconv.Itoa(v))
-			}
-			if v, _ := cmd.Flags().GetString("rule-id"); v != "" {
-				q.Set("rule_id", v)
-			}
+			minScore, _ := cmd.Flags().GetInt("min-score")
+			ruleID, _ := cmd.Flags().GetString("rule-id")
 			s := output.NewSpinner("Fetching managed WAF events...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/waf/events?%s", args[0], q.Encode()))
+			resp, err := gqlread.WafEvents(cmd.Context(), client, args[0], minutes, limit, minScore, ruleID)
 			s.Stop()
 			if err != nil {
 				return err

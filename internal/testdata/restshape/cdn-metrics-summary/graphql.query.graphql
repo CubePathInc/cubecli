@@ -1,0 +1,8 @@
+query CdnMetricsSummary($zoneUuid: ID!, $minutes: Int!, $compare: CdnCompare) {
+  cdnSummary(zoneUuid: $zoneUuid, minutes: $minutes, compare: $compare) {
+    totalRequests totalBandwidth cacheHitRate errorRate cacheHits cacheMisses cacheHitBytes cacheMissBytes
+    cacheByteHitRate error4xxRate error5xxRate from to
+    previous { from to totalRequests totalBandwidth cacheHitRate errorRate }
+    delta { totalRequestsPct totalBandwidthPct cacheHitRatePp errorRatePp }
+  }
+}

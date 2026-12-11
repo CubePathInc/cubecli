@@ -12,6 +12,7 @@ import (
 
 	"github.com/CubePathInc/cubecli/internal/api"
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
+	"github.com/CubePathInc/cubecli/internal/gqlread"
 	"github.com/CubePathInc/cubecli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -162,25 +163,17 @@ func usageCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := cmdutil.GetClient(cmd)
 
-			q := url.Values{}
-			if period, _ := cmd.Flags().GetString("period"); period != "" {
-				q.Set("period", period)
-			}
-			if projectID, _ := cmd.Flags().GetInt("project"); projectID > 0 {
-				q.Set("project_id", strconv.Itoa(projectID))
-			}
+			p := gqlread.UsageParams{}
+			p.Period, _ = cmd.Flags().GetString("period")
+			p.ProjectID, _ = cmd.Flags().GetInt("project")
 			if tier, _ := cmd.Flags().GetString("tier"); tier != "" {
-				q.Set("tier", normalizeTier(tier))
+				p.Tier = normalizeTier(tier)
 			}
-			addTagFilter(cmd, q)
-			path := "/object-storage/usage"
-			if len(q) > 0 {
-				path += "?" + q.Encode()
-			}
+			p.Tags = tagFilters(cmd)
 
 			s := output.NewSpinner("Fetching Object Storage usage...")
 			s.Start()
-			resp, err := client.Get(path)
+			resp, err := gqlread.Usage(cmd.Context(), client, p)
 			s.Stop()
 			if err != nil {
 				return err
@@ -296,16 +289,25 @@ func addTagFilterFlag(cmd *cobra.Command) {
 	cmd.Flags().StringArray("tag", nil, "Only buckets with this tag: key (any value) or key=value (repeatable, all must match, up to 10)")
 }
 
-// addTagFilter copies every --tag filter into q as tag=..., which the API splits on the first "=".
-func addTagFilter(cmd *cobra.Command, q url.Values) {
+// tagFilters are the --tag filters of a list command, trimmed, without the empty ones.
+func tagFilters(cmd *cobra.Command) []string {
 	if cmd.Flags().Lookup("tag") == nil {
-		return
+		return nil
 	}
 	tags, _ := cmd.Flags().GetStringArray("tag")
+	var out []string
 	for _, t := range tags {
 		if t = strings.TrimSpace(t); t != "" {
-			q.Add("tag", t)
+			out = append(out, t)
 		}
+	}
+	return out
+}
+
+// addTagFilter copies every --tag filter into q as tag=..., which the API splits on the first "=".
+func addTagFilter(cmd *cobra.Command, q url.Values) {
+	for _, t := range tagFilters(cmd) {
+		q.Add("tag", t)
 	}
 }
 
@@ -369,6 +371,26 @@ func resolveBucket(client *api.Client, ref string) (string, error) {
 		return "", err
 	}
 	return uuids[0], nil
+}
+
+// bucketNames maps the uuid of every bucket to its name: the GraphQL answers carry the uuid only.
+func bucketNames(client *api.Client) (map[string]string, error) {
+	resp, err := client.Get("/object-storage/buckets")
+	if err != nil {
+		return nil, err
+	}
+	var buckets []struct {
+		UUID string `json:"uuid"`
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(resp, &buckets); err != nil {
+		return nil, fmt.Errorf("failed to parse response: %w", err)
+	}
+	names := make(map[string]string, len(buckets))
+	for _, b := range buckets {
+		names[b.UUID] = b.Name
+	}
+	return names, nil
 }
 
 // resolveBuckets maps bucket names or uuids to uuids with a single list call.

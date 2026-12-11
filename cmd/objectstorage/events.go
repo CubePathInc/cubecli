@@ -10,6 +10,7 @@ import (
 
 	"github.com/CubePathInc/cubecli/internal/api"
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
+	"github.com/CubePathInc/cubecli/internal/gqlread"
 	"github.com/CubePathInc/cubecli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -566,19 +567,13 @@ the last retry. When the page is full the next (older) page is printed as a
 			if limit < 0 || limit > 200 {
 				return fmt.Errorf("--limit must be between 1 and 200")
 			}
-			q := url.Values{}
-			if status != "" {
-				q.Set("status", status)
-			}
-			if limit > 0 {
-				q.Set("limit", strconv.Itoa(limit))
-			}
+			p := gqlread.DeliveriesParams{Status: status, Limit: limit}
 			if before != "" {
 				ms, err := parseBefore(before)
 				if err != nil {
 					return err
 				}
-				q.Set("before", ms)
+				p.BeforeMs, _ = strconv.ParseInt(ms, 10, 64)
 			}
 
 			client := cmdutil.GetClient(cmd)
@@ -587,11 +582,11 @@ the last retry. When the page is full the next (older) page is printed as a
 			uuid, err := resolveDestination(client, args[0])
 			var resp json.RawMessage
 			if err == nil {
-				path := destinationsPath + "/" + url.PathEscape(uuid) + "/deliveries"
-				if len(q) > 0 {
-					path += "?" + q.Encode()
+				var names map[string]string
+				if names, err = bucketNames(client); err == nil {
+					p.Destination = uuid
+					resp, err = gqlread.Deliveries(cmd.Context(), client, p, names)
 				}
-				resp, err = client.Get(path)
 			}
 			s.Stop()
 			if err != nil {

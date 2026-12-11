@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
+	"github.com/CubePathInc/cubecli/internal/gqlread"
 	"github.com/CubePathInc/cubecli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -75,7 +76,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching metrics summary...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/summary?minutes=%d", zoneUUID, minutes))
+			resp, err := gqlread.Summary(cmd.Context(), client, zoneUUID, minutes)
 			s.Stop()
 			if err != nil {
 				return err
@@ -117,7 +118,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching request metrics...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/requests?minutes=%d&interval_seconds=%d", zoneUUID, minutes, interval))
+			resp, err := gqlread.Requests(cmd.Context(), client, zoneUUID, minutes, interval)
 			s.Stop()
 			if err != nil {
 				return err
@@ -144,7 +145,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching bandwidth metrics...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/bandwidth?minutes=%d&group_by=%s&interval_seconds=%d", zoneUUID, minutes, groupBy, interval))
+			resp, err := gqlread.Bandwidth(cmd.Context(), client, zoneUUID, minutes, groupBy, interval)
 			s.Stop()
 			if err != nil {
 				return err
@@ -169,7 +170,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching cache metrics...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/cache?minutes=%d", zoneUUID, minutes))
+			resp, err := gqlread.Cache(cmd.Context(), client, zoneUUID, minutes, 60)
 			s.Stop()
 			if err != nil {
 				return err
@@ -194,7 +195,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching status code metrics...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/status-codes?minutes=%d", zoneUUID, minutes))
+			resp, err := gqlread.StatusCodes(cmd.Context(), client, zoneUUID, minutes)
 			s.Stop()
 			if err != nil {
 				return err
@@ -220,7 +221,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching top URLs...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/top-urls?minutes=%d&limit=%d", zoneUUID, minutes, limit))
+			resp, err := gqlread.List(cmd.Context(), client, "top-urls", zoneUUID, minutes, limit)
 			s.Stop()
 			if err != nil {
 				return err
@@ -246,7 +247,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching top countries...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/top-countries?minutes=%d&limit=%d", zoneUUID, minutes, limit))
+			resp, err := gqlread.List(cmd.Context(), client, "top-countries", zoneUUID, minutes, limit)
 			s.Stop()
 			if err != nil {
 				return err
@@ -272,7 +273,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching top ASNs...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/top-asn?minutes=%d&limit=%d", zoneUUID, minutes, limit))
+			resp, err := gqlread.List(cmd.Context(), client, "top-asn", zoneUUID, minutes, limit)
 			s.Stop()
 			if err != nil {
 				return err
@@ -298,7 +299,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching top user agents...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/top-user-agents?minutes=%d&limit=%d", zoneUUID, minutes, limit))
+			resp, err := gqlread.List(cmd.Context(), client, "top-user-agents", zoneUUID, minutes, limit)
 			s.Stop()
 			if err != nil {
 				return err
@@ -323,7 +324,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching blocked metrics...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/blocked?minutes=%d", zoneUUID, minutes))
+			resp, err := gqlread.List(cmd.Context(), client, "blocked", zoneUUID, minutes, 0)
 			s.Stop()
 			if err != nil {
 				return err
@@ -348,7 +349,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching PoP metrics...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/pops?minutes=%d", zoneUUID, minutes))
+			resp, err := gqlread.List(cmd.Context(), client, "pops", zoneUUID, minutes, 0)
 			s.Stop()
 			if err != nil {
 				return err
@@ -374,7 +375,7 @@ func addMetricsCmd(parent *cobra.Command) {
 
 			s := output.NewSpinner("Fetching file extension metrics...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/file-extensions?minutes=%d&limit=%d", zoneUUID, minutes, limit))
+			resp, err := gqlread.List(cmd.Context(), client, "file-extensions", zoneUUID, minutes, limit)
 			s.Stop()
 			if err != nil {
 				return err
@@ -468,7 +469,7 @@ spot a tool, not to identify one visitor.`,
 			limit, _ := cmd.Flags().GetInt("limit")
 			s := output.NewSpinner("Fetching top JA4 fingerprints...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/metrics/top-ja4?minutes=%d&limit=%d", args[0], minutes, limit))
+			resp, err := gqlread.List(cmd.Context(), client, "top-ja4", args[0], minutes, limit)
 			s.Stop()
 			if err != nil {
 				return err

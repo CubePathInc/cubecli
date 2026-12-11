@@ -1,0 +1,574 @@
+{
+  "version": 1,
+  "note": "Synthetic data. REST shapes from cubepath-api origin/main; GraphQL from docs/contract/cdn-logs.",
+  "routes": [
+    {
+      "id": "cdn-metrics-bandwidth-region",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/bandwidth"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "group_by=region is the separate field cdnBandwidthByRegion.",
+      "graphql": {
+        "fields": [
+          "cdnBandwidthByRegion"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-bandwidth-time",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/bandwidth"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "group_by=time. Bytes per second, same unit.",
+      "graphql": {
+        "fields": [
+          "cdnBandwidth"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-blocked",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/blocked"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "",
+      "graphql": {
+        "fields": [
+          "cdnBlocked"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-cache",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/cache"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "REST gives one point per bucket with hits and misses side by side plus the totals; GraphQL gives one row per (bucket, cache status). Totals and rates are summed by the client (or read from cdnSummary).",
+      "graphql": {
+        "fields": [
+          "cdnCache"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-file-extensions",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/file-extensions"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "The REST response has no zone_uuid, domain or period_minutes.",
+      "graphql": {
+        "fields": [
+          "cdnFileExtensions"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-pops",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/pops"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "",
+      "graphql": {
+        "fields": [
+          "cdnPops"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-requests",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/requests"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "REST timestamp is 'YYYY-MM-DD HH:MM:SS' UTC; GraphQL ts is Unix seconds.",
+      "graphql": {
+        "fields": [
+          "cdnRequests"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-status-codes",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/status-codes"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "snake_case status_2xx becomes camelCase status2xx.",
+      "graphql": {
+        "fields": [
+          "cdnStatusCodes"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-summary",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/summary"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "REST window from/to are RFC 3339 strings; GraphQL from/to are Unix seconds. compare=previous_period is compare: PREVIOUS_PERIOD. REST domain and period_minutes have no GraphQL field (the caller knows both).",
+      "graphql": {
+        "fields": [
+          "cdnSummary"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-top-asn",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/top-asn"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "asn_name is organization. REST falls back to 'AS<n>' for an empty name; GraphQL returns the stored text.",
+      "graphql": {
+        "fields": [
+          "cdnTopAsns"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-top-countries",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/top-countries"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "country_code is country (ISO alpha-2); country_name has no GraphQL field: the client maps the code to a name (Intl.DisplayNames or its own table).",
+      "graphql": {
+        "fields": [
+          "cdnTopCountries"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-top-ja4",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/top-ja4"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills"
+      ],
+      "note": "user_agent_sample is userAgent (nullable in GraphQL). Needs cdn_visitors:view.",
+      "graphql": {
+        "fields": [
+          "cdnTopJa4"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-top-urls",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/top-urls"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "",
+      "graphql": {
+        "fields": [
+          "cdnTopUrls"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-top-user-agents",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/top-user-agents"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "Needs cdn_visitors:view in both: REST 403, GraphQL FORBIDDEN reason visitor_permission.",
+      "graphql": {
+        "fields": [
+          "cdnTopUserAgents"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-waf",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/waf"
+      },
+      "consumers": [
+        "cubecli",
+        "skills",
+        "dashboard"
+      ],
+      "note": "One REST route is four GraphQL fields in one document (aliases summary, rules, paths, countries); the REST limit is fixed at 20 and is the argument limit. ruleset null in REST is '' in GraphQL.",
+      "graphql": {
+        "fields": [
+          "cdnWafSummary",
+          "cdnWafRules",
+          "cdnWafPaths",
+          "cdnWafCountries"
+        ]
+      }
+    },
+    {
+      "id": "cdn-metrics-waf-events",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/metrics/waf/events"
+      },
+      "consumers": [
+        "cubecli",
+        "skills"
+      ],
+      "note": "timestamp (RFC 3339 with ms) is timestampMs (Unix ms). The REST envelope has visitor_data_visible; GraphQL returns clientIp null without the permission and no flag.",
+      "graphql": {
+        "fields": [
+          "cdnWafEvents"
+        ]
+      }
+    },
+    {
+      "id": "cdn-security-analytics",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/security-analytics"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "dashboard"
+      ],
+      "note": "by is lower case in REST and the enum CdnSecurityTopBy in GraphQL. domain, period_minutes, retention_days and visitor_data_visible have no GraphQL field. REST resolves label to the rule name for by=rule (not here).",
+      "graphql": {
+        "fields": [
+          "cdnSecurityTop"
+        ]
+      }
+    },
+    {
+      "id": "cdn-security-events",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/security-events"
+      },
+      "consumers": [
+        "cubecli",
+        "dashboard"
+      ],
+      "note": "REST action, rule_kind, rule_uuid, rule_name, rule_type are resolved by cubepath-api from the reason and the rule matcher (action_for_reason, RuleResolver): GraphQL returns blockReason and rule (raw matcher) and the client resolves them. next_cursor (opaque string) is nextCursor (timestampMs, requestId) passed as `after`. retention_days has no GraphQL field. REST ja4 null is '' in GraphQL for a row with no fingerprint. The cursor of this fixture is the base64url of {t,i} the REST route builds.",
+      "graphql": {
+        "fields": [
+          "cdnSecurityEvents"
+        ]
+      }
+    },
+    {
+      "id": "cdn-security-timeline",
+      "rest": {
+        "method": "GET",
+        "path": "/cdn/zones/{zone}/security-analytics/timeline"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "dashboard"
+      ],
+      "note": "The REST body is a bare JSON array. bucket is bucketSeconds. ts: RFC 3339 string vs Unix seconds.",
+      "graphql": {
+        "fields": [
+          "cdnSecurityTimeline"
+        ]
+      }
+    },
+    {
+      "id": "ddos-traffic-capture",
+      "rest": {
+        "method": "POST",
+        "path": "/ddos-mitigation/traffic-capture"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "dashboard"
+      ],
+      "note": "REST body fields are snake_case lists (include_protocols) and the GraphQL filter is the input DdosCaptureFilter with camelCase names, DdosProtocol enums and Unix-seconds startTime/endTime. REST timestamp (ISO, microseconds) is tsUs (Unix microseconds); total_logs, start_time, end_time, action (derive from isDrop) have no GraphQL field. src_country null is '' in GraphQL. REST limit may go to 100000, GraphQL to 20000 (D28).",
+      "graphql": {
+        "fields": [
+          "ddosTrafficCapture"
+        ]
+      }
+    },
+    {
+      "id": "ddos-traffic-stats",
+      "rest": {
+        "method": "POST",
+        "path": "/ddos-mitigation/traffic-capture/stats"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible",
+        "dashboard"
+      ],
+      "note": "interval '1m' is the enum M1 (10s S10, 30s S30, 5m M5, 15m M15, 1h H1). The per-second rates (pass_pps, pass_bps...) and the totals (total_pass, total_drop, total_packets, dropped_packets, edge_available) are derived by the client from the buckets and intervalSeconds (edge null = edge_available false). dropped = max(total - pass, drop) is already in buckets.",
+      "graphql": {
+        "fields": [
+          "ddosTrafficStats"
+        ]
+      },
+      "derived_numbers": [
+        60
+      ]
+    },
+    {
+      "id": "kubernetes-metrics",
+      "rest": {
+        "method": "GET",
+        "path": "/kubernetes/{cluster}/metrics"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible"
+      ],
+      "note": "The REST `metrics` object (name -> [[ts, value]]) is series[] ({name, unit, points}); time_range 1h is TimeRange H1. Same series names. B.2: the route is deleted after F15.",
+      "graphql": {
+        "fields": [
+          "kubernetesCluster"
+        ]
+      }
+    },
+    {
+      "id": "kubernetes-node-metrics",
+      "rest": {
+        "method": "GET",
+        "path": "/kubernetes/{cluster}/nodes/worker-1/metrics"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible"
+      ],
+      "note": "The node is one element of KubernetesCluster.nodes (filter by name in the client). Kubelet series are renamed: cpu_m (millicores) becomes cpu_usage (RATIO of the allocatable CPU: cpu_m / 2000 in this fixture, 2000 m being the node's allocatable), mem_bytes becomes memory_usage (same bytes), ready is the same. The REST vps_* series come from nodes.vps.metrics (names without the vps_ prefix; only cpu_usage is shown). The vps selection uses the VPSMetric enum value CPU_USAGE.",
+      "graphql": {
+        "fields": [
+          "kubernetesCluster"
+        ]
+      },
+      "derived_numbers": [
+        0.2,
+        0.25,
+        0.225
+      ]
+    },
+    {
+      "id": "managed-database-metrics",
+      "rest": {
+        "method": "GET",
+        "path": "/managed-databases/{database}/metrics"
+      },
+      "consumers": [
+        "cubecli"
+      ],
+      "note": "REST only: the contract has no ManagedDatabase type yet (F15, after the mdbkc branch), so there is no GraphQL query, variables or answer. Add them when F15 freezes the type."
+    },
+    {
+      "id": "object-storage-event-deliveries",
+      "rest": {
+        "method": "GET",
+        "path": "/object-storage/event-destinations/{destination}/deliveries"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "dashboard"
+      ],
+      "note": "status is lower case in REST and the enum DeliveryStatus in GraphQL. ts (naive ISO, ms) is derived from tsMs; bucket_name is not in GraphQL (the client resolves it with the bucket list). next_before is the tsMs of the last row when the page is full: the client passes it as `before`. GraphQL available=false (ClickHouse down) replaces the REST 503.",
+      "graphql": {
+        "fields": [
+          "objectStorageEventDeliveries"
+        ]
+      }
+    },
+    {
+      "id": "object-storage-usage",
+      "rest": {
+        "method": "GET",
+        "path": "/object-storage/usage"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "terraform",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "Parity to the cent is the condition of D32: every figure here is the same number in both. since/until are 'YYYY-MM-DDTHH:MM:SS' (UTC, no offset) in REST and Unix seconds in GraphQL. Bucket tags are a JSON object in REST and a list of {key, value} in GraphQL. project_id (REST query) is projectId (ID); tag is repeated `key` or `key=value`. The terraform data source keeps its own schema and maps these fields.",
+      "graphql": {
+        "fields": [
+          "objectStorageUsage"
+        ]
+      }
+    }
+  ]
+}

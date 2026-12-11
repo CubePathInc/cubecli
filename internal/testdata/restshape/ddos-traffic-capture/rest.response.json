@@ -1,0 +1,49 @@
+{
+  "start_time": "2026-12-01T09:00:00+00:00",
+  "end_time": "2026-12-01T09:05:00+00:00",
+  "total_logs": 2,
+  "logs": [
+    {
+      "timestamp": "2026-12-01T09:41:02.123456+00:00",
+      "node": "xdp-bcn-01",
+      "src_ip": "198.51.100.20",
+      "dst_ip": "192.0.2.50",
+      "src_port": 40123,
+      "dst_port": 53,
+      "protocol": "UDP",
+      "action": "DROP",
+      "mitigation_name": "udp-amp-dns",
+      "is_drop": true,
+      "packet_len": 512,
+      "ttl": 57,
+      "sample_rate": 1000,
+      "tcp_flags": null,
+      "icmp_type": null,
+      "icmp_code": null,
+      "src_country": "DE",
+      "payload_len": 470,
+      "payload": "000100000001000000000000"
+    },
+    {
+      "timestamp": "2026-12-01T09:41:02.900001+00:00",
+      "node": "xdp-bcn-01",
+      "src_ip": "203.0.113.9",
+      "dst_ip": "192.0.2.50",
+      "src_port": 51000,
+      "dst_port": 443,
+      "protocol": "TCP",
+      "action": "PASS",
+      "mitigation_name": null,
+      "is_drop": false,
+      "packet_len": 60,
+      "ttl": 52,
+      "sample_rate": 1000,
+      "tcp_flags": "SYN",
+      "icmp_type": null,
+      "icmp_code": null,
+      "src_country": "US",
+      "payload_len": null,
+      "payload": null
+    }
+  ]
+}

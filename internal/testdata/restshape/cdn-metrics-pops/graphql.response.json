@@ -1,0 +1,24 @@
+{
+  "data": {
+    "cdnPops": [
+      {
+        "pop": "BCN",
+        "requests": 420000,
+        "bandwidth": 15500000000,
+        "cacheHitPct": 86.1
+      },
+      {
+        "pop": "AMS",
+        "requests": 310000,
+        "bandwidth": 11900000000,
+        "cacheHitPct": 82.4
+      },
+      {
+        "pop": "VA",
+        "requests": 283100,
+        "bandwidth": 11000000000,
+        "cacheHitPct": 80.9
+      }
+    ]
+  }
+}

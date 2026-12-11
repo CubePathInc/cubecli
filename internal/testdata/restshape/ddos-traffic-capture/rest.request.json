@@ -1,0 +1,15 @@
+{
+  "method": "POST",
+  "path": "/ddos-mitigation/traffic-capture",
+  "body": {
+    "start_time": "2026-12-01T09:00:00Z",
+    "end_time": "2026-12-01T09:05:00Z",
+    "destination_ip": "192.0.2.50",
+    "include_protocols": [
+      "UDP",
+      "TCP"
+    ],
+    "limit": 100
+  },
+  "status": 200
+}

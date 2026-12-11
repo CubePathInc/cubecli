@@ -1,0 +1,18 @@
+{
+  "data": {
+    "cdnBlocked": [
+      {
+        "reason": "rate_limit",
+        "requests": 11000
+      },
+      {
+        "reason": "blocked_ip",
+        "requests": 5400
+      },
+      {
+        "reason": "waf",
+        "requests": 2600
+      }
+    ]
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "data": {
+    "kubernetesCluster": {
+      "metrics": {
+        "start": 1796116800,
+        "end": 1796117400,
+        "step": 300,
+        "series": [
+          {
+            "name": "nodes_ready",
+            "unit": "COUNT",
+            "points": [
+              {
+                "ts": 1796116800,
+                "value": 3.0
+              },
+              {
+                "ts": 1796117100,
+                "value": 3.0
+              },
+              {
+                "ts": 1796117400,
+                "value": 3.0
+              }
+            ]
+          },
+          {
+            "name": "nodes_total",
+            "unit": "COUNT",
+            "points": [
+              {
+                "ts": 1796116800,
+                "value": 3.0
+              },
+              {
+                "ts": 1796117100,
+                "value": 3.0
+              },
+              {
+                "ts": 1796117400,
+                "value": 3.0
+              }
+            ]
+          },
+          {
+            "name": "pods_pending",
+            "unit": "COUNT",
+            "points": [
+              {
+                "ts": 1796116800,
+                "value": 2.0
+              },
+              {
+                "ts": 1796117100,
+                "value": 1.0
+              },
+              {
+                "ts": 1796117400,
+                "value": 0.0
+              }
+            ]
+          },
+          {
+            "name": "pods_failed",
+            "unit": "COUNT",
+            "points": [
+              {
+                "ts": 1796116800,
+                "value": 0.0
+              },
+              {
+                "ts": 1796117100,
+                "value": 0.0
+              },
+              {
+                "ts": 1796117400,
+                "value": 0.0
+              }
+            ]
+          },
+          {
+            "name": "api_latency_ms",
+            "unit": "MILLISECONDS",
+            "points": [
+              {
+                "ts": 1796116800,
+                "value": 41.0
+              },
+              {
+                "ts": 1796117100,
+                "value": 38.5
+              },
+              {
+                "ts": 1796117400,
+                "value": 40.2
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

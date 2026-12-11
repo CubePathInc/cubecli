@@ -37,9 +37,23 @@ func (r Request) Obj() map[string]interface{} {
 // Responder answers a request; returning "" answers {"detail":"ok"}.
 type Responder func(method, path string) (status int, body string)
 
+// RequestResponder answers a request knowing its body: the GraphQL commands all post to /graphql and are told
+// apart by the operation they send.
+type RequestResponder func(r Request) (status int, body string)
+
 // Run executes `<group> <args...>` against a fake API and returns what it
 // printed to stdout and the requests it sent.
 func Run(t *testing.T, group *cobra.Command, respond Responder, args ...string) (string, []Request, error) {
+	t.Helper()
+	var byRequest RequestResponder
+	if respond != nil {
+		byRequest = func(r Request) (int, string) { return respond(r.Method, r.Path) }
+	}
+	return RunR(t, group, byRequest, args...)
+}
+
+// RunR is Run with a responder that gets the whole request.
+func RunR(t *testing.T, group *cobra.Command, respond RequestResponder, args ...string) (string, []Request, error) {
 	t.Helper()
 	var mu sync.Mutex
 	var reqs []Request
@@ -53,13 +67,14 @@ func Run(t *testing.T, group *cobra.Command, respond Responder, args ...string) 
 		if r.URL.RawQuery != "" {
 			path += "?" + r.URL.RawQuery
 		}
+		req := Request{r.Method, path, r.Header.Get("Content-Type"), raw, body, r.Header.Clone()}
 		mu.Lock()
-		reqs = append(reqs, Request{r.Method, path, r.Header.Get("Content-Type"), raw, body, r.Header.Clone()})
+		reqs = append(reqs, req)
 		mu.Unlock()
 
 		status, out := 0, ""
 		if respond != nil {
-			status, out = respond(r.Method, path)
+			status, out = respond(req)
 		}
 		if status == 0 {
 			status = http.StatusOK
@@ -95,6 +110,18 @@ func Run(t *testing.T, group *cobra.Command, respond Responder, args ...string) 
 	os.Stdout, os.Stderr, color.Output = oldStdout, oldStderr, oldColor
 	_ = devnull.Close()
 	return <-done, reqs, err
+}
+
+// Query is the GraphQL query of a request sent to /graphql, "" for any other request.
+func (r Request) Query() string {
+	q, _ := r.Obj()["query"].(string)
+	return q
+}
+
+// Vars are the variables of a request sent to /graphql.
+func (r Request) Vars() map[string]interface{} {
+	v, _ := r.Obj()["variables"].(map[string]interface{})
+	return v
 }
 
 // Last returns the last request, or a zero Request.

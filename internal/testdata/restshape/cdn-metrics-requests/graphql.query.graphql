@@ -1,0 +1,3 @@
+query CdnMetricsRequests($zoneUuid: ID!, $minutes: Int!, $intervalSeconds: Int!) {
+  cdnRequests(zoneUuid: $zoneUuid, minutes: $minutes, intervalSeconds: $intervalSeconds) { ts value }
+}

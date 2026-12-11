@@ -1,0 +1,49 @@
+{
+  "data": {
+    "summary": {
+      "evaluated": 950000,
+      "flagged": 630,
+      "wouldBlock": 210,
+      "blocked": 45,
+      "skipped": 2000,
+      "ruleset": "managed@2026.11",
+      "notes": [
+        "Managed WAF is in log mode: flagged requests are not refused."
+      ]
+    },
+    "rules": [
+      {
+        "ruleId": "942100",
+        "category": "sqli",
+        "description": "SQL injection attack detected",
+        "hits": 410
+      },
+      {
+        "ruleId": "941100",
+        "category": "xss",
+        "description": "XSS attack detected",
+        "hits": 220
+      }
+    ],
+    "paths": [
+      {
+        "path": "/search",
+        "hits": 380
+      },
+      {
+        "path": "/wp-admin/admin-ajax.php",
+        "hits": 150
+      }
+    ],
+    "countries": [
+      {
+        "country": "US",
+        "hits": 300
+      },
+      {
+        "country": "ES",
+        "hits": 190
+      }
+    ]
+  }
+}

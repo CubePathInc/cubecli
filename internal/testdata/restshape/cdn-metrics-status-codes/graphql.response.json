@@ -1,0 +1,11 @@
+{
+  "data": {
+    "cdnStatusCodes": {
+      "status2xx": 920000,
+      "status3xx": 60000,
+      "status4xx": 11000,
+      "status5xx": 3100,
+      "blocked": 19000
+    }
+  }
+}

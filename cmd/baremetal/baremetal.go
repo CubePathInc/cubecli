@@ -348,7 +348,7 @@ of "cubecli baremetal list" (8-4-4-4-12 hex). Server numbers are not accepted.`,
 
 			s := output.NewSpinner("Fetching sensor data...")
 			s.Start()
-			data, err := client.GraphQL(
+			data, err := client.Query(cmd.Context(),
 				`query($id: ID!) { baremetal(id: $id) { sensors { ipmiAvailable powerOn lastSeen temperatures { name value unit } fans { name value unit } } } }`,
 				map[string]interface{}{"id": bmID},
 			)

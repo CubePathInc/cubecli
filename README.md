@@ -383,6 +383,11 @@ cubecli lists items remove <uuid> --file gone.txt
 | `cubecli cdn logs <uuid\|all>` | Search the request logs of a zone (or of all zones with `all`), newest first: `--q` query, `--since 1h` or `--from/--to`, `--dataset requests\|origin_requests\|security_events`, `--fields`, `--limit`, `--cursor`, `--follow`, `--output table\|json` (see [docs/cdn-logs.md](docs/cdn-logs.md)) |
 | `cubecli cdn logs export <uuid\|all>` | Export the matching rows as CSV or NDJSON (`--format`, `--out`; at most 5 000 rows, 8 MiB and 7 days) |
 
+CDN analytics (`cdn metrics ...`, `cdn events`, `cdn security-top`), DDoS traffic capture and stats, Kubernetes metrics and
+Object Storage usage and event deliveries are read over the GraphQL API with the same flags and the same `--json` output
+as before (see [docs/graphql-reads.md](docs/graphql-reads.md)). Every request, REST or GraphQL, sends `User-Agent:
+CubeCLI/<version>` and `X-CubePath-Client: cubecli/<version>`.
+
 ```bash
 # Server errors of the last hour that missed the cache
 cubecli cdn logs <zone_uuid> --q 'status >= 500 AND cacheStatus = "MISS"' --since 1h

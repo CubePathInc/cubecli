@@ -1,0 +1,3 @@
+query CdnMetricsCache($zoneUuid: ID!, $minutes: Int!, $intervalSeconds: Int!) {
+  cdnCache(zoneUuid: $zoneUuid, minutes: $minutes, intervalSeconds: $intervalSeconds) { ts cacheStatus requests bytes }
+}

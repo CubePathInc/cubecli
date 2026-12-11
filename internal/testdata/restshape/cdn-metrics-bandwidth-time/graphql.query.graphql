@@ -1,0 +1,3 @@
+query CdnMetricsBandwidthTime($zoneUuid: ID!, $minutes: Int!, $intervalSeconds: Int!) {
+  cdnBandwidth(zoneUuid: $zoneUuid, minutes: $minutes, intervalSeconds: $intervalSeconds) { ts value }
+}

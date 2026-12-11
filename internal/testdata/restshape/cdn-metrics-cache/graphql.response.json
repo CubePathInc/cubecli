@@ -1,0 +1,54 @@
+{
+  "data": {
+    "cdnCache": [
+      {
+        "ts": 1796116800,
+        "cacheStatus": "HIT",
+        "requests": 190000,
+        "bytes": 7100000000
+      },
+      {
+        "ts": 1796116800,
+        "cacheStatus": "MISS",
+        "requests": 38000,
+        "bytes": 1400000000
+      },
+      {
+        "ts": 1796117400,
+        "cacheStatus": "HIT",
+        "requests": 210000,
+        "bytes": 7900000000
+      },
+      {
+        "ts": 1796117400,
+        "cacheStatus": "MISS",
+        "requests": 41000,
+        "bytes": 1600000000
+      },
+      {
+        "ts": 1796118000,
+        "cacheStatus": "HIT",
+        "requests": 195000,
+        "bytes": 7300000000
+      },
+      {
+        "ts": 1796118000,
+        "cacheStatus": "MISS",
+        "requests": 40000,
+        "bytes": 1500000000
+      },
+      {
+        "ts": 1796118600,
+        "cacheStatus": "HIT",
+        "requests": 205000,
+        "bytes": 7700000000
+      },
+      {
+        "ts": 1796118600,
+        "cacheStatus": "MISS",
+        "requests": 41000,
+        "bytes": 1500000000
+      }
+    ]
+  }
+}

@@ -1,0 +1,3 @@
+query CdnMetricsStatusCodes($zoneUuid: ID!, $minutes: Int!) {
+  cdnStatusCodes(zoneUuid: $zoneUuid, minutes: $minutes) { status2xx status3xx status4xx status5xx blocked }
+}

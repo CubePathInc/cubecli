@@ -1,0 +1,8 @@
+{
+  "method": "GET",
+  "path": "/kubernetes/9e8d7c6b-5a49-4382-9a1b-0c1d2e3f4a5b/metrics",
+  "query": {
+    "time_range": "1h"
+  },
+  "status": 200
+}

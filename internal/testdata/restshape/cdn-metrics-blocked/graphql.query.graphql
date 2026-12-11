@@ -1,0 +1,3 @@
+query CdnMetricsBlocked($zoneUuid: ID!, $minutes: Int!) {
+  cdnBlocked(zoneUuid: $zoneUuid, minutes: $minutes) { reason requests }
+}

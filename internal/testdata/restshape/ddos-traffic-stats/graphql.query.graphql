@@ -1,0 +1,8 @@
+query DdosTrafficStats($filter: DdosStatsFilter!) {
+  ddosTrafficStats(filter: $filter) {
+    intervalSeconds
+    scrubber { ts passCount dropCount passBytes dropBytes }
+    edge { ts totalCount totalBytes }
+    buckets { ts passCount droppedCount totalCount passBytes droppedBytes totalBytes }
+  }
+}

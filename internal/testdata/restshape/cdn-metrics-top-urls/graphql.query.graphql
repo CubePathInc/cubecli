@@ -1,0 +1,3 @@
+query CdnMetricsTopUrls($zoneUuid: ID!, $minutes: Int!, $limit: Int!) {
+  cdnTopUrls(zoneUuid: $zoneUuid, minutes: $minutes, limit: $limit) { url requests bandwidth }
+}

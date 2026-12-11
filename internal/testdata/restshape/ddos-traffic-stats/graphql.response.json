@@ -1,0 +1,55 @@
+{
+  "data": {
+    "ddosTrafficStats": {
+      "intervalSeconds": 60,
+      "scrubber": [
+        {
+          "ts": 1796115600,
+          "passCount": 12000,
+          "dropCount": 3000,
+          "passBytes": 9000000,
+          "dropBytes": 2400000
+        },
+        {
+          "ts": 1796115660,
+          "passCount": 11500,
+          "dropCount": 52000,
+          "passBytes": 8600000,
+          "dropBytes": 41000000
+        }
+      ],
+      "edge": [
+        {
+          "ts": 1796115600,
+          "totalCount": 15000,
+          "totalBytes": 18000000
+        },
+        {
+          "ts": 1796115660,
+          "totalCount": 63500,
+          "totalBytes": 50000000
+        }
+      ],
+      "buckets": [
+        {
+          "ts": 1796115600,
+          "passCount": 12000,
+          "droppedCount": 3000,
+          "totalCount": 15000,
+          "passBytes": 9000000,
+          "droppedBytes": 9000000,
+          "totalBytes": 18000000
+        },
+        {
+          "ts": 1796115660,
+          "passCount": 11500,
+          "droppedCount": 52000,
+          "totalCount": 63500,
+          "passBytes": 8600000,
+          "droppedBytes": 41400000,
+          "totalBytes": 50000000
+        }
+      ]
+    }
+  }
+}

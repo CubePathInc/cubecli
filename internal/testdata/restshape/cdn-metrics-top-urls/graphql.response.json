@@ -1,0 +1,26 @@
+{
+  "data": {
+    "cdnTopUrls": [
+      {
+        "url": "/",
+        "requests": 210000,
+        "bandwidth": 9100000000
+      },
+      {
+        "url": "/static/app.js",
+        "requests": 154000,
+        "bandwidth": 4300000000
+      },
+      {
+        "url": "/static/app.css",
+        "requests": 150000,
+        "bandwidth": 1200000000
+      },
+      {
+        "url": "/images/hero.webp",
+        "requests": 98000,
+        "bandwidth": 8800000000
+      }
+    ]
+  }
+}

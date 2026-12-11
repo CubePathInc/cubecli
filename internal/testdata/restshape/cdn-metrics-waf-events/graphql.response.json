@@ -1,0 +1,43 @@
+{
+  "data": {
+    "cdnWafEvents": [
+      {
+        "timestampMs": 1796118072345,
+        "host": "www.shop.example",
+        "method": "GET",
+        "path": "/search",
+        "status": 200,
+        "country": "US",
+        "asn": 64497,
+        "clientIp": "192.0.2.10",
+        "score": 8,
+        "wouldBlock": true,
+        "ruleIds": [
+          "942100",
+          "941100"
+        ],
+        "ruleset": "managed@2026.11",
+        "requestId": "req-0003-c",
+        "pop": "AMS"
+      },
+      {
+        "timestampMs": 1796118001120,
+        "host": "www.shop.example",
+        "method": "GET",
+        "path": "/search",
+        "status": 200,
+        "country": "US",
+        "asn": 64497,
+        "clientIp": "198.51.100.77",
+        "score": 3,
+        "wouldBlock": false,
+        "ruleIds": [
+          "942100"
+        ],
+        "ruleset": "managed@2026.11",
+        "requestId": "req-0004-d",
+        "pop": "AMS"
+      }
+    ]
+  }
+}

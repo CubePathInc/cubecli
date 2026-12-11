@@ -1,0 +1,3 @@
+query CdnMetricsBandwidthRegion($zoneUuid: ID!, $minutes: Int!) {
+  cdnBandwidthByRegion(zoneUuid: $zoneUuid, minutes: $minutes) { region bandwidth requests }
+}

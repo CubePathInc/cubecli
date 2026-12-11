@@ -3,16 +3,16 @@ package cdn
 import (
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
+	"github.com/CubePathInc/cubecli/internal/gqlread"
 	"github.com/CubePathInc/cubecli/internal/output"
 	"github.com/spf13/cobra"
 )
 
-var securityTopBy = []string{"reason", "rule", "ip", "asn", "country", "path", "user_agent", "pop", "ja4"}
+var securityTopBy = gqlread.SecurityTopBy()
 
 // addSecurityTopCmd wires `cdn security-top <zone_uuid> --by ...`.
 func addSecurityTopCmd(parent *cobra.Command) {
@@ -43,14 +43,19 @@ user_agent or ja4 needs the permission to see visitor data.`,
 			if limit < 1 || limit > 100 {
 				return fmt.Errorf("--limit must be 1 to 100")
 			}
-			q := url.Values{}
-			q.Set("by", by)
-			q.Set("minutes", strconv.Itoa(minutes))
-			q.Set("limit", strconv.Itoa(limit))
 			client := cmdutil.GetClient(cmd)
 			s := output.NewSpinner("Fetching security analytics...")
 			s.Start()
-			resp, err := client.Get(fmt.Sprintf("/cdn/zones/%s/security-analytics?%s", args[0], q.Encode()))
+			var rules *gqlread.Rules
+			var err error
+			if by == "rule" {
+				// The label of a rule is its name, which only the zone's rules know.
+				rules, err = gqlread.LoadRules(client, args[0])
+			}
+			var resp json.RawMessage
+			if err == nil {
+				resp, err = gqlread.SecurityTop(cmd.Context(), client, args[0], minutes, by, limit, rules)
+			}
 			s.Stop()
 			if err != nil {
 				return err

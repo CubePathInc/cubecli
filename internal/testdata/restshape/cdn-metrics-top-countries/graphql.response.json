@@ -1,0 +1,26 @@
+{
+  "data": {
+    "cdnTopCountries": [
+      {
+        "country": "ES",
+        "requests": 310000,
+        "bandwidth": 11000000000
+      },
+      {
+        "country": "US",
+        "requests": 262000,
+        "bandwidth": 9400000000
+      },
+      {
+        "country": "DE",
+        "requests": 120000,
+        "bandwidth": 4100000000
+      },
+      {
+        "country": "FR",
+        "requests": 98000,
+        "bandwidth": 3300000000
+      }
+    ]
+  }
+}

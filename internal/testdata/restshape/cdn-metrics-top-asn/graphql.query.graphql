@@ -1,0 +1,3 @@
+query CdnMetricsTopAsn($zoneUuid: ID!, $minutes: Int!, $limit: Int!) {
+  cdnTopAsns(zoneUuid: $zoneUuid, minutes: $minutes, limit: $limit) { asn organization requests bandwidth }
+}

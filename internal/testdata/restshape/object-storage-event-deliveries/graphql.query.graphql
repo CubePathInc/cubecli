@@ -1,0 +1,9 @@
+query ObjectStorageEventDeliveries($destinationUuid: ID!, $status: DeliveryStatus, $limit: Int!, $before: Count) {
+  objectStorageEventDeliveries(destinationUuid: $destinationUuid, status: $status, limit: $limit, before: $before) {
+    available
+    deliveries {
+      tsMs eventId deliveryId eventType bucketUuid ruleUuid objectKey attempt
+      status httpStatus latencyMs error
+    }
+  }
+}

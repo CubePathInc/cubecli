@@ -1,0 +1,84 @@
+{
+  "period": "2026-11",
+  "since": "2026-11-01T00:00:00",
+  "until": "2026-12-01T00:00:00",
+  "metrics_available": true,
+  "total_cost": 0.0643,
+  "projected_cost": 0.0643,
+  "tiers": [
+    {
+      "tier": {
+        "uuid": "0f0e0d0c-0b0a-4908-8706-050403020100",
+        "slug": "standard",
+        "name": "Standard",
+        "media": "ssd"
+      },
+      "storage_gib_hours": 2160.0,
+      "storage_gib_month": 3.0,
+      "egress_bytes": 52428800,
+      "cdn_bytes": 10485760,
+      "class_a_requests": 1500,
+      "class_b_requests": 45100,
+      "class_b_cdn_requests": 9000,
+      "replication_egress_bytes": 1048576,
+      "cost": 0.0643,
+      "projected_cost": 0.0643,
+      "free_tier": {
+        "storage_gb_month": {
+          "included": 5.0,
+          "used": 3.0
+        },
+        "egress_gb": {
+          "included": 50.0,
+          "used": 0.05
+        },
+        "requests": {
+          "included": 100000.0,
+          "used": 55000.0
+        }
+      }
+    }
+  ],
+  "buckets": [
+    {
+      "uuid": "a1b2c3d4-0000-4000-8000-00000000b001",
+      "name": "assets-prod",
+      "status": "active",
+      "project_id": 12,
+      "tier_uuid": "0f0e0d0c-0b0a-4908-8706-050403020100",
+      "storage_gib_hours": 1440.0,
+      "storage_gib_month": 2.0,
+      "egress_bytes": 52428800,
+      "cdn_bytes": 10485760,
+      "class_a_requests": 1200,
+      "class_b_requests": 45000,
+      "class_b_cdn_requests": 9000,
+      "replication_egress_bytes": 0,
+      "cost": 0.0432,
+      "tags": {
+        "env": "prod"
+      }
+    },
+    {
+      "uuid": "a1b2c3d4-0000-4000-8000-00000000b002",
+      "name": "backups",
+      "status": "active",
+      "project_id": null,
+      "tier_uuid": "0f0e0d0c-0b0a-4908-8706-050403020100",
+      "storage_gib_hours": 720.0,
+      "storage_gib_month": 1.0,
+      "egress_bytes": 0,
+      "cdn_bytes": 0,
+      "class_a_requests": 300,
+      "class_b_requests": 100,
+      "class_b_cdn_requests": 0,
+      "replication_egress_bytes": 1048576,
+      "cost": 0.0211,
+      "tags": {}
+    }
+  ],
+  "available_months": [
+    "2026-11",
+    "2026-10"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "data": {
+    "objectStorageEventDeliveries": {
+      "available": true,
+      "deliveries": [
+        {
+          "tsMs": 1796118072345,
+          "eventId": "evt-01",
+          "deliveryId": "dlv-01",
+          "eventType": "s3:ObjectCreated:Put",
+          "bucketUuid": "a1b2c3d4-0000-4000-8000-00000000b001",
+          "ruleUuid": "c0ffee00-1111-4222-8333-444455556666",
+          "objectKey": "img/logo.png",
+          "attempt": 1,
+          "status": "SUCCESS",
+          "httpStatus": 200,
+          "latencyMs": 84,
+          "error": ""
+        },
+        {
+          "tsMs": 1796118001120,
+          "eventId": "evt-02",
+          "deliveryId": "dlv-02",
+          "eventType": "s3:ObjectRemoved:Delete",
+          "bucketUuid": "a1b2c3d4-0000-4000-8000-00000000b001",
+          "ruleUuid": "c0ffee00-1111-4222-8333-444455556666",
+          "objectKey": "img/old.png",
+          "attempt": 3,
+          "status": "FAILED",
+          "httpStatus": 503,
+          "latencyMs": 1200,
+          "error": "upstream returned 503"
+        }
+      ]
+    }
+  }
+}

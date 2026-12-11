@@ -1,0 +1,5 @@
+query CdnMetricsWafEvents($zoneUuid: ID!, $minutes: Int!, $limit: Int!, $minScore: Int!) {
+  cdnWafEvents(zoneUuid: $zoneUuid, minutes: $minutes, limit: $limit, minScore: $minScore) {
+    timestampMs host method path status country asn clientIp score wouldBlock ruleIds ruleset requestId pop
+  }
+}

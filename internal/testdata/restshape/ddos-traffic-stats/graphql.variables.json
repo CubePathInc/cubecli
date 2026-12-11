@@ -1,0 +1,10 @@
+{
+  "filter": {
+    "startTime": 1796115600,
+    "endTime": 1796115720,
+    "destinationIps": [
+      "192.0.2.50"
+    ],
+    "interval": "M1"
+  }
+}

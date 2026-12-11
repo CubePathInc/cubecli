@@ -1,0 +1,96 @@
+{
+  "data": {
+    "kubernetesCluster": {
+      "nodes": [
+        {
+          "name": "worker-1",
+          "metrics": {
+            "start": 1796116800,
+            "end": 1796117400,
+            "step": 300,
+            "series": [
+              {
+                "name": "ready",
+                "unit": "RATIO",
+                "points": [
+                  {
+                    "ts": 1796116800,
+                    "value": 1.0
+                  },
+                  {
+                    "ts": 1796117100,
+                    "value": 1.0
+                  },
+                  {
+                    "ts": 1796117400,
+                    "value": 1.0
+                  }
+                ]
+              },
+              {
+                "name": "cpu_usage",
+                "unit": "RATIO",
+                "points": [
+                  {
+                    "ts": 1796116800,
+                    "value": 0.2
+                  },
+                  {
+                    "ts": 1796117100,
+                    "value": 0.25
+                  },
+                  {
+                    "ts": 1796117400,
+                    "value": 0.225
+                  }
+                ]
+              },
+              {
+                "name": "memory_usage",
+                "unit": "BYTES",
+                "points": [
+                  {
+                    "ts": 1796116800,
+                    "value": 1500000000.0
+                  },
+                  {
+                    "ts": 1796117100,
+                    "value": 1520000000.0
+                  },
+                  {
+                    "ts": 1796117400,
+                    "value": 1510000000.0
+                  }
+                ]
+              }
+            ]
+          },
+          "vps": {
+            "metrics": {
+              "series": [
+                {
+                  "name": "cpu_usage",
+                  "unit": "RATIO",
+                  "points": [
+                    {
+                      "ts": 1796116800,
+                      "value": 0.21
+                    },
+                    {
+                      "ts": 1796117100,
+                      "value": 0.25
+                    },
+                    {
+                      "ts": 1796117400,
+                      "value": 0.23
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
