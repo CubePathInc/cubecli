@@ -18,10 +18,13 @@ func NewCmd() *cobra.Command {
 		Use:     "alert",
 		Aliases: []string{"alerts", "cloud-alert", "trigger"},
 		Short:   "Manage cloud alerts and their notification channels",
-		Long: `Cloud alerts watch a metric of a VPS, a baremetal server or an availability
-group and notify a channel (Slack, Discord or email) when it stays past a
-threshold. VPS and availability groups support cpu, ram, disk, network_in and
-network_out; baremetal supports network_in and network_out.
+		Long: `Cloud alerts watch a signal of a resource and notify a channel (Slack,
+Discord or email) when it stays past a threshold, or when the resource is in a
+bad state (a state signal has no operator or threshold to choose).
+
+What can be watched, with the unit, range and default of each signal, is listed
+by 'alert catalog'. The API checks the target, the signal and the condition
+when the alert is created.
 
 Create a channel first with 'alert notificator create', then pass its id to
 'alert create --notify'.
@@ -39,6 +42,7 @@ history, disabling and deleting work on every plan.`,
 		updateCmd(),
 		deleteCmd(),
 		historyCmd(),
+		catalogCmd(),
 		notificatorCmd(),
 	)
 	return alertCmd
@@ -86,7 +90,9 @@ type alertOut struct {
 	Description     string  `json:"description"`
 	TargetType      string  `json:"target_type"`
 	TargetID        string  `json:"target_id"`
+	TargetName      string  `json:"target_name"`
 	MetricType      string  `json:"metric_type"`
+	RuleKind        string  `json:"rule_kind"`
 	Operator        string  `json:"operator"`
 	Threshold       float64 `json:"threshold"`
 	DurationSeconds int     `json:"duration_seconds"`
@@ -104,7 +110,12 @@ type alertOut struct {
 	} `json:"actions"`
 }
 
+// condition is what the alert watches: a threshold rule reads "cpu > 90", a state rule has
+// nothing to compare against and shows only its signal.
 func (a alertOut) condition() string {
+	if a.RuleKind == "state" {
+		return a.MetricType
+	}
 	sym := operatorSymbols[a.Operator]
 	if sym == "" {
 		sym = a.Operator
@@ -201,6 +212,9 @@ func renderAlert(title string, resp json.RawMessage) error {
 	}
 	t.AddRow("Project", strconv.Itoa(a.ProjectID))
 	t.AddRow("Target", a.TargetType+" "+a.TargetID)
+	if a.TargetName != "" {
+		t.AddRow("Target name", a.TargetName)
+	}
 	t.AddRow("Condition", a.condition())
 	t.AddRow("For", fmt.Sprintf("%ds", a.DurationSeconds))
 	t.AddRow("Cooldown", fmt.Sprintf("%ds", a.CooldownSeconds))
@@ -229,7 +243,11 @@ func createCmd() *cobra.Command {
 		Use:   "create",
 		Short: "Create a cloud alert",
 		Example: `  cubecli alert create --project 12 --name high-cpu --target-type vps --target 345 \
-    --metric cpu --operator gt --threshold 90 --duration 300 --notify <notificator_id>`,
+    --metric cpu --operator gt --threshold 90 --duration 300 --notify <notificator_id>
+
+  # a state signal has no operator or threshold
+  cubecli alert create --project 12 --name k8s-memory --target-type kubernetes-cluster --target <cluster_uuid> \
+    --metric node_memory_pressure --notify <notificator_id>`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := cmdutil.GetClient(cmd)
 
@@ -238,14 +256,9 @@ func createCmd() *cobra.Command {
 			targetType, _ := cmd.Flags().GetString("target-type")
 			target, _ := cmd.Flags().GetString("target")
 			metric, _ := cmd.Flags().GetString("metric")
-			opStr, _ := cmd.Flags().GetString("operator")
-			threshold, _ := cmd.Flags().GetFloat64("threshold")
 			notify, _ := cmd.Flags().GetStringSlice("notify")
 
-			op, err := normalizeOperator(opStr)
-			if err != nil {
-				return err
-			}
+			var err error
 			target, err = bmref.Target(normalizeTargetType(targetType), target)
 			if err != nil {
 				return err
@@ -257,9 +270,21 @@ func createCmd() *cobra.Command {
 				"target_type": normalizeTargetType(targetType),
 				"target_id":   target,
 				"metric_type": strings.ToLower(metric),
-				"operator":    op,
-				"threshold":   threshold,
 				"actions":     notifyActions(notify),
+			}
+			// Operator and threshold are sent only when given: a threshold signal needs both (the API
+			// says so if they are missing) and a state signal has none.
+			if cmd.Flags().Changed("operator") {
+				opStr, _ := cmd.Flags().GetString("operator")
+				op, err := normalizeOperator(opStr)
+				if err != nil {
+					return err
+				}
+				body["operator"] = op
+			}
+			if cmd.Flags().Changed("threshold") {
+				v, _ := cmd.Flags().GetFloat64("threshold")
+				body["threshold"] = v
 			}
 			if d, _ := cmd.Flags().GetString("description"); d != "" {
 				body["description"] = d
@@ -294,11 +319,11 @@ func createCmd() *cobra.Command {
 	cmd.Flags().IntP("project", "p", 0, "Project ID")
 	cmd.Flags().StringP("name", "n", "", "Alert name")
 	cmd.Flags().String("description", "", "Description")
-	cmd.Flags().String("target-type", "vps", "Target type: vps, baremetal or availability-group")
-	cmd.Flags().String("target", "", "Target: VPS ID, baremetal server uuid or availability group UUID")
-	cmd.Flags().String("metric", "", "Metric: cpu, ram, disk, network_in, network_out")
-	cmd.Flags().String("operator", "gt", "Operator: gt, lt, gte, lte, eq")
-	cmd.Flags().Float64("threshold", 0, "Threshold value")
+	cmd.Flags().String("target-type", "vps", "Kind of resource to watch (see 'alert catalog'), for example vps, baremetal, kubernetes-cluster")
+	cmd.Flags().String("target", "", "Resource to watch: the VPS ID, or the uuid of the other resources ('alert catalog' shows which)")
+	cmd.Flags().String("metric", "", "Signal to watch (see 'alert catalog')")
+	cmd.Flags().String("operator", "", "Operator: gt, lt, gte, lte, eq (required for a threshold signal, not for a state signal)")
+	cmd.Flags().Float64("threshold", 0, "Threshold value (required for a threshold signal, not for a state signal)")
 	cmd.Flags().Int("duration", 300, "Seconds the condition must hold before firing (60-3600)")
 	cmd.Flags().Int("cooldown", 600, "Seconds between repeated notifications (60-86400)")
 	cmd.Flags().StringSlice("notify", nil, "Notificator id to notify (repeatable)")
@@ -306,7 +331,6 @@ func createCmd() *cobra.Command {
 	_ = cmd.MarkFlagRequired("name")
 	_ = cmd.MarkFlagRequired("target")
 	_ = cmd.MarkFlagRequired("metric")
-	_ = cmd.MarkFlagRequired("threshold")
 	_ = cmd.MarkFlagRequired("notify")
 	return cmd
 }
@@ -385,9 +409,9 @@ func updateCmd() *cobra.Command {
 	}
 	cmd.Flags().StringP("name", "n", "", "New name")
 	cmd.Flags().String("description", "", "New description")
-	cmd.Flags().String("target-type", "", "New target type: vps, baremetal or availability-group")
+	cmd.Flags().String("target-type", "", "New kind of resource to watch (see 'alert catalog')")
 	cmd.Flags().String("target", "", "New target")
-	cmd.Flags().String("metric", "", "New metric")
+	cmd.Flags().String("metric", "", "New signal (see 'alert catalog'); when it changes between a threshold and a state signal, send the operator and threshold again if it is a threshold one")
 	cmd.Flags().String("operator", "", "New operator")
 	cmd.Flags().Float64("threshold", 0, "New threshold")
 	cmd.Flags().Int("duration", 0, "New duration in seconds")
@@ -474,5 +498,86 @@ func historyCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().Int("limit", 50, "Maximum events (1-200)")
+	return cmd
+}
+
+// --- catalog ---
+
+// catalogOut is the shape of GET /triggers/catalog.
+type catalogOut struct {
+	Version int `json:"version"`
+	Targets []struct {
+		Type    string `json:"type"`
+		IDKind  string `json:"id_kind"`
+		Signals []struct {
+			Key       string    `json:"key"`
+			Kind      string    `json:"kind"`
+			Unit      string    `json:"unit"`
+			Range     []float64 `json:"range"`
+			Operators []string  `json:"operators"`
+			Defaults  struct {
+				Threshold *float64 `json:"threshold"`
+			} `json:"defaults"`
+			Engines []string `json:"engines"`
+		} `json:"signals"`
+	} `json:"targets"`
+}
+
+func catalogCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "catalog",
+		Short: "List what can be watched: targets, signals, units and ranges",
+		Long: `List every kind of resource a cloud alert can watch (the --target-type), what id
+it takes (--target) and its signals (--metric) with their unit, the range of the
+threshold, the operators allowed and the threshold a new alert starts with. A
+state signal (kind state) has a fixed condition: create it without --operator
+or --threshold. It is the same for every account.`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client := cmdutil.GetClient(cmd)
+
+			s := output.NewSpinner("Fetching the alert catalog...")
+			s.Start()
+			resp, err := client.Get("/triggers/catalog")
+			s.Stop()
+			if err != nil {
+				return err
+			}
+			if cmdutil.IsJSON(cmd) {
+				return output.PrintJSON(json.RawMessage(resp))
+			}
+
+			var cat catalogOut
+			if err := json.Unmarshal(resp, &cat); err != nil {
+				return fmt.Errorf("failed to parse response: %w", err)
+			}
+			only := normalizeTargetType(cmd.Flag("target-type").Value.String())
+			t := output.NewTable("Alert Catalog", []string{"Target type", "Target id", "Signal", "Kind", "Unit", "Range", "Operators", "Default"})
+			for _, tg := range cat.Targets {
+				if only != "" && tg.Type != only {
+					continue
+				}
+				for _, sg := range tg.Signals {
+					rng, ops, def := "-", "-", "-"
+					if sg.Kind != "state" {
+						if len(sg.Range) == 2 {
+							rng = fmt.Sprintf("%g to %g", sg.Range[0], sg.Range[1])
+						}
+						ops = strings.Join(sg.Operators, " ")
+						if sg.Defaults.Threshold != nil {
+							def = fmt.Sprintf("%g", *sg.Defaults.Threshold)
+						}
+					}
+					name := sg.Key
+					if len(sg.Engines) > 0 {
+						name += " (" + strings.Join(sg.Engines, ", ") + ")"
+					}
+					t.AddRow(tg.Type, tg.IDKind, name, sg.Kind, sg.Unit, rng, ops, def)
+				}
+			}
+			t.Render()
+			return nil
+		},
+	}
+	cmd.Flags().String("target-type", "", "Show only this kind of resource")
 	return cmd
 }

@@ -571,7 +571,8 @@ mysql -h <id>.cubemdb.io -u <user> -p --ssl-mode=VERIFY_IDENTITY
 | Command | Description |
 |---------|-------------|
 | `cubecli alert notificator list\|show\|create\|update\|delete` | Slack, Discord or email channels |
-| `cubecli alert list\|show\|create\|update\|delete` | Metric alerts on VPS, baremetal or availability groups |
+| `cubecli alert list\|show\|create\|update\|delete` | Alerts on a signal of a VPS, baremetal server, Kubernetes cluster, load balancer, NAT gateway, CDN zone, managed database and more (a state signal needs no operator or threshold) |
+| `cubecli alert catalog` | What can be watched: target types, signals, units and ranges |
 | `cubecli alert history <id>` | When an alert fired and recovered |
 
 Cloud Alerts is a plan feature. Creating alerts or channels, and edits that activate or change what an alert watches or where it notifies, return `403 plan_required:cloud_alerts` on a plan that does not include it; listing, history, disabling and deleting work on every plan.

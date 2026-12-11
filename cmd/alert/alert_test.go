@@ -2,6 +2,7 @@ package alert
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/CubePathInc/cubecli/internal/cmdtest"
@@ -109,6 +110,69 @@ func TestBaremetalTargetIsUUID(t *testing.T) {
 		_, reqs, err := cmdtest.Run(t, NewCmd(), ok, args...)
 		if err == nil || len(reqs) != 0 {
 			t.Fatalf("%v: got %v, %d requests", args, err, len(reqs))
+		}
+	}
+}
+
+// A state signal has nothing to compare: no operator and no threshold are sent, and the
+// target type is not checked against a list (the API does that).
+func TestCreateStateRuleSendsNoCondition(t *testing.T) {
+	_, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 201, alertJSON },
+		"create", "--project", "12", "--name", "mem", "--target-type", "kubernetes-cluster", "--target", "c-1",
+		"--metric", "node_memory_pressure", "--notify", "n1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := cmdtest.Last(reqs).Obj()
+	if b["target_type"] != "kubernetes_cluster" || b["metric_type"] != "node_memory_pressure" {
+		t.Fatalf("body %v", b)
+	}
+	if _, ok := b["operator"]; ok {
+		t.Fatal("operator sent without --operator")
+	}
+	if _, ok := b["threshold"]; ok {
+		t.Fatal("threshold sent without --threshold")
+	}
+}
+
+func TestCreateThresholdZeroIsSent(t *testing.T) {
+	_, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 201, alertJSON },
+		"create", "--project", "12", "--name", "x", "--target", "1", "--metric", "cpu", "--operator", "lt",
+		"--threshold", "0", "--notify", "n1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := cmdtest.Last(reqs).Obj()
+	if v, ok := b["threshold"]; !ok || v != 0.0 || b["operator"] != "lt" {
+		t.Fatalf("body %v", b)
+	}
+}
+
+func TestStateAlertShowsOnlyItsSignal(t *testing.T) {
+	a := alertOut{MetricType: "node_memory_pressure", RuleKind: "state", Operator: "eq", Threshold: 1}
+	if got := a.condition(); got != "node_memory_pressure" {
+		t.Fatalf("got %q", got)
+	}
+	a = alertOut{MetricType: "cpu", RuleKind: "threshold", Operator: "gt", Threshold: 90}
+	if got := a.condition(); got != "cpu > 90" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestCatalog(t *testing.T) {
+	const cat = `{"version":9,"limits":{},"targets":[{"type":"kubernetes_cluster","id_kind":"kubernetes_cluster_uuid","signals":[
+		{"key":"node_memory_pressure","kind":"state","unit":"state","range":[1,1],"operators":["eq"],"defaults":{"operator":"eq","threshold":1}},
+		{"key":"pods_pending","kind":"threshold","unit":"pods","range":[0,1000],"operators":["gt","gte"],"defaults":{"operator":"gt","threshold":null}}]}]}`
+	out, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 200, cat }, "catalog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := cmdtest.Last(reqs); r.Method != http.MethodGet || r.Path != "/triggers/catalog" {
+		t.Fatalf("got %+v", r)
+	}
+	for _, want := range []string{"kubernetes_cluster_uuid", "node_memory_pressure", "state", "pods_pending", "0 to 1000"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
 		}
 	}
 }
