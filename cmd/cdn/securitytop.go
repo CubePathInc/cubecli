@@ -83,7 +83,7 @@ user_agent or ja4 needs the permission to see visitor data.`,
 				if row.Label != "" && row.Label != row.Key {
 					name = row.Label + " (" + row.Key + ")"
 				}
-				t.AddRow(name, strconv.FormatInt(row.Events, 10), strconv.FormatInt(row.Blocked, 10), strconv.FormatInt(row.Challenged, 10),
+				t.AddRow(safe(name), strconv.FormatInt(row.Events, 10), strconv.FormatInt(row.Blocked, 10), strconv.FormatInt(row.Challenged, 10),
 					strconv.FormatInt(row.Monitored, 10), strconv.FormatInt(row.RateLimited, 10))
 			}
 			t.Render()

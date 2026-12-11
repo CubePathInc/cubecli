@@ -127,3 +127,28 @@ func TestMetricsWafEventsFilters(t *testing.T) {
 		t.Fatalf("got %v %v", err, v)
 	}
 }
+
+// SEC-F11-03: what a visitor sends (path, User-Agent, referer, rule) must not reach the terminal as an escape sequence.
+func TestTablesEscapeVisitorText(t *testing.T) {
+	const evil = `/\u001b]0;pwned\u0007\u001b[2J`
+	answers := map[string]string{
+		"cdnTopUrls":        `{"data":{"cdnTopUrls":[{"url":"` + evil + `","requests":1,"bandwidth":2}]}}`,
+		"cdnTopUserAgents":  `{"data":{"cdnTopUserAgents":[{"userAgent":"` + evil + `","requests":1}]}}`,
+		"cdnTopJa4":         `{"data":{"cdnTopJa4":[{"ja4":"x","requests":1,"userAgent":"` + evil + `"}]}}`,
+		"cdnSecurityTop":    `{"data":{"cdnSecurityTop":[{"key":"` + evil + `","label":"` + evil + `","events":3,"blocked":3,"challenged":0,"monitored":0,"rateLimited":0}]}}`,
+		"cdnWafEvents":      `{"data":{"cdnWafEvents":[{"timestampMs":1795600800000,"host":"a.example.com","method":"GET","path":"` + evil + `","status":403,"country":"ES","asn":1,"clientIp":null,"score":9,"wouldBlock":true,"ruleIds":["` + evil + `"],"ruleset":"x","requestId":"r","pop":"BCN"}]}}`,
+		"cdnSecurityEvents": `{"data":{"cdnSecurityEvents":{"events":[{"timestampMs":1795600800000,"clientIp":null,"country":"ES","asn":1,"asnOrg":"x","host":"a.example.com","method":"GET","path":"` + evil + `","status":403,"userAgent":null,"blockReason":"blocked_ip","rule":"","requestId":"r1","pop":"BCN","ja4":null,"wouldRule":"","wouldReason":""}],"nextCursor":null,"visitorDataVisible":true}}}`,
+	}
+	for _, args := range [][]string{
+		{"metrics", "top-urls", "z1"}, {"metrics", "top-user-agents", "z1"}, {"metrics", "top-ja4", "z1"},
+		{"security-top", "z1", "--by", "path"}, {"metrics", "waf-events", "z1"}, {"events", "z1"},
+	} {
+		out, _, err := cmdtest.RunR(t, NewCmd(), gqlResponder(answers, nil), args...)
+		if err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		if strings.ContainsRune(out, 0x1b) || strings.ContainsRune(out, 0x07) {
+			t.Fatalf("%v printed a control character: %q", args, out)
+		}
+	}
+}

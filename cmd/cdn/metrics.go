@@ -19,16 +19,17 @@ func printMetricsData(title string, data json.RawMessage) error {
 	var arr []map[string]interface{}
 	if err := json.Unmarshal(data, &arr); err == nil && len(arr) > 0 {
 		// Collect headers from the first element
-		var headers []string
+		var keys, headers []string
 		for k := range arr[0] {
-			headers = append(headers, k)
+			keys = append(keys, k)
+			headers = append(headers, safe(k))
 		}
 
 		t := output.NewTable(title, headers)
 		for _, item := range arr {
 			var row []string
-			for _, h := range headers {
-				row = append(row, fmt.Sprintf("%v", item[h]))
+			for _, k := range keys {
+				row = append(row, safe(fmt.Sprintf("%v", item[k])))
 			}
 			t.AddRow(row...)
 		}
@@ -41,7 +42,7 @@ func printMetricsData(title string, data json.RawMessage) error {
 	if err := json.Unmarshal(data, &obj); err == nil {
 		t := output.NewTable(title, []string{"Field", "Value"})
 		for k, v := range obj {
-			t.AddRow(k, fmt.Sprintf("%v", v))
+			t.AddRow(safe(k), safe(fmt.Sprintf("%v", v)))
 		}
 		t.Render()
 		return nil
@@ -489,7 +490,7 @@ spot a tool, not to identify one visitor.`,
 			}
 			t := output.NewTable("Top JA4", []string{"JA4", "Requests", "User agent sample"})
 			for _, row := range r.Data {
-				t.AddRow(row.JA4, strconv.FormatInt(row.Requests, 10), row.UserAgentEx)
+				t.AddRow(safe(row.JA4), strconv.FormatInt(row.Requests, 10), safe(row.UserAgentEx))
 			}
 			t.Render()
 			return nil

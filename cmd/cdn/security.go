@@ -122,6 +122,10 @@ type securityEvent struct {
 	RequestID string  `json:"request_id"`
 }
 
+// safe makes text a visitor controls (path, User-Agent, referer, rule name) printable: no escape sequence reaches the
+// terminal. The JSON output is left as it came, it is not drawn.
+func safe(s string) string { return output.SafeText(s, true) }
+
 func orDash(s *string) string {
 	if s == nil || *s == "" {
 		return "-"
@@ -215,7 +219,7 @@ others the IP column is "-".`,
 
 			t := output.NewTable("Security Events", []string{"Time", "Action", "Reason", "Rule", "Status", "IP", "Country", "ASN", "Request"})
 			for _, e := range events {
-				t.AddRow(e.Timestamp, e.Action, e.Reason, orDash(e.RuleName), strconv.Itoa(e.Status), orDash(e.ClientIP), e.Country, strconv.Itoa(e.ASN), e.Method+" "+e.Host+e.Path)
+				t.AddRow(e.Timestamp, e.Action, e.Reason, safe(orDash(e.RuleName)), strconv.Itoa(e.Status), orDash(e.ClientIP), safe(e.Country), strconv.Itoa(e.ASN), safe(e.Method+" "+e.Host+e.Path))
 			}
 			t.Render()
 			if next != "" {
@@ -324,21 +328,21 @@ does not inspect the body and does not evaluate what is served from cache.`,
 			if len(m.TopRules) > 0 {
 				r := output.NewTable("Top rules", []string{"Rule", "Category", "Hits"})
 				for _, x := range m.TopRules {
-					r.AddRow(x.RuleID, orDash(x.Category), strconv.Itoa(x.Hits))
+					r.AddRow(safe(x.RuleID), safe(orDash(x.Category)), strconv.Itoa(x.Hits))
 				}
 				r.Render()
 			}
 			if len(m.TopPaths) > 0 {
 				r := output.NewTable("Top paths", []string{"Path", "Hits"})
 				for _, x := range m.TopPaths {
-					r.AddRow(x.Path, strconv.Itoa(x.Hits))
+					r.AddRow(safe(x.Path), strconv.Itoa(x.Hits))
 				}
 				r.Render()
 			}
 			if len(m.TopCountries) > 0 {
 				r := output.NewTable("Top countries", []string{"Country", "Hits"})
 				for _, x := range m.TopCountries {
-					r.AddRow(x.Country, strconv.Itoa(x.Hits))
+					r.AddRow(safe(x.Country), strconv.Itoa(x.Hits))
 				}
 				r.Render()
 			}
@@ -384,7 +388,7 @@ does not inspect the body and does not evaluate what is served from cache.`,
 			}
 			t := output.NewTable("Managed WAF events", []string{"Time", "Score", "Would block", "Rules", "Status", "IP", "Country", "Request"})
 			for _, e := range p.Events {
-				t.AddRow(e.Timestamp, strconv.Itoa(e.Score), cmdutil.YesNo(e.WouldBlock), strings.Join(e.RuleIDs, ","), strconv.Itoa(e.Status), orDash(e.ClientIP), e.Country, e.Method+" "+e.Host+e.Path)
+				t.AddRow(e.Timestamp, strconv.Itoa(e.Score), cmdutil.YesNo(e.WouldBlock), safe(strings.Join(e.RuleIDs, ",")), strconv.Itoa(e.Status), orDash(e.ClientIP), safe(e.Country), safe(e.Method+" "+e.Host+e.Path))
 			}
 			t.Render()
 			return nil
