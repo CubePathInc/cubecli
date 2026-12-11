@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // SafeText returns s as text that is safe to print to a terminal: control characters
@@ -56,8 +57,9 @@ func needsEscape(r rune) bool {
 		return true
 	case r == 0x2028 || r == 0x2029: // line and paragraph separators
 		return true
-	case r >= 0x200b && r <= 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2060 && r <= 0x206f, r == 0xfeff:
-		return true // zero width, bidi marks and overrides, invisible operators, BOM
+	case r >= 0x200b && r <= 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2060 && r <= 0x206f, r == 0xfeff,
+		r == 0x061c, r == 0x180e, r >= 0xfff9 && r <= 0xfffb, r >= 0xe0000 && r <= 0xe007f:
+		return true // zero width, bidi marks and overrides, invisible operators, BOM, Arabic letter mark, Mongolian vowel separator, interlinear annotations, tags
 	}
 	return false
 }
@@ -78,4 +80,33 @@ func SafeExport(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// SafeJSON rewrites a JSON document so that the characters SafeText escapes can only appear as
+// JSON \uXXXX escapes: the result is still the same JSON value, valid for any parser, and a terminal
+// never gets a raw C1, DEL or bidi character. Those characters are only legal inside strings, where
+// the escape is the same character; bytes that are not valid UTF-8 are copied as they are.
+func SafeJSON(b []byte) []byte {
+	var out []byte
+	last := 0
+	for i := 0; i < len(b); {
+		r, w := utf8.DecodeRune(b[i:])
+		if w == 1 && r == utf8.RuneError || r == '\n' || r == '\r' || r == '\t' || !needsEscape(r) {
+			i += w
+			continue
+		}
+		out = append(out, b[last:i]...)
+		if r >= 0x10000 {
+			r -= 0x10000
+			out = append(out, fmt.Sprintf(`\u%04x\u%04x`, 0xd800+(r>>10), 0xdc00+(r&0x3ff))...)
+		} else {
+			out = append(out, fmt.Sprintf(`\u%04x`, r)...)
+		}
+		i += w
+		last = i
+	}
+	if out == nil {
+		return b
+	}
+	return append(out, b[last:]...)
 }
