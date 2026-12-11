@@ -138,7 +138,7 @@ func (r *logsRenderer) renderPage(rows []logRow, last *logPage, limit int) error
 			rows = []logRow{}
 		}
 		// A cursor is only worth printing when the caller stopped before the end.
-		return output.PrintJSON(jsonLogsOut{rows, last.Next, last.Canonical, last.Plan, last.RetentionDays, last.VisitorDataVisible})
+		return output.PrintJSONSafe(jsonLogsOut{rows, last.Next, last.Canonical, last.Plan, last.RetentionDays, last.VisitorDataVisible})
 	}
 	cols := r.columnsFor(rows)
 	headers := append([]string{"TIME"}, cols...)
@@ -187,7 +187,7 @@ func fieldsAskVisitor(fields []string) bool {
 func (r *logsRenderer) followRow(row logRow) {
 	if r.json {
 		b, _ := json.Marshal(row)
-		fmt.Fprintln(r.out, string(b))
+		fmt.Fprintln(r.out, string(output.SafeJSON(b)))
 		return
 	}
 	vals := decodeValues(row.Values)

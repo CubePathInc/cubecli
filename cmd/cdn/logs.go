@@ -55,10 +55,11 @@ type logCursor struct {
 
 func (c logCursor) String() string { return strconv.FormatInt(c.TimestampMs, 10) + ":" + c.RequestID }
 
-func parseLogCursor(s string) (*logCursor, error) {
+// parseLogCursor reads --cursor. origin_requests has no request id, so its cursor is "<ms>:".
+func parseLogCursor(s, dataset string) (*logCursor, error) {
 	ts, id, ok := strings.Cut(s, ":")
 	n, err := strconv.ParseInt(ts, 10, 64)
-	if !ok || err != nil || n <= 0 || id == "" {
+	if !ok || err != nil || n <= 0 || (id == "" && dataset != "ORIGIN_REQUESTS") {
 		return nil, fmt.Errorf("invalid --cursor %q: use the value printed as next cursor (<timestampMs>:<requestId>)", s)
 	}
 	return &logCursor{TimestampMs: n, RequestID: id}, nil
@@ -435,7 +436,7 @@ func runLogs(cmd *cobra.Command, args []string) error {
 		if follow {
 			return fmt.Errorf("--cursor and --follow do not go together")
 		}
-		if after, err = parseLogCursor(cursorStr); err != nil {
+		if after, err = parseLogCursor(cursorStr, sel.dataset); err != nil {
 			return err
 		}
 	}

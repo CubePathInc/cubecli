@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -35,9 +36,11 @@ first; the answer says when it was cut), and the window is at most 7 days (defau
 permissions as "cdn logs"; an export that asks for visitor fields needs the cdn_visitors:view permission, is
 charged to a lower budget and is always audited.
 
-The content goes to standard output, or to --out (created with mode 0600; an existing file is refused unless
---force). A CSV cell that starts with = + - @ is already prefixed with ' by the server so a spreadsheet does not
-run it; control characters other than tab and line breaks are escaped (\xNN).`,
+The content goes to standard output, or to --out (mode 0600, also on an existing file with --force; a symbolic
+link is refused; with --json the file is written and the summary is printed). With --json and no --out the content is
+a JSON string. A CSV cell that starts with = + - @ is already prefixed with ' by the server so a spreadsheet does not
+run it; in CSV the control characters other than tab and line breaks are escaped (\xNN), in NDJSON they are JSON
+\uXXXX escapes, so every line stays valid JSON.`,
 		Example: `  cubecli cdn logs export <zone_uuid> --format csv --since 24h --out errors.csv --q 'status >= 500'
   cubecli cdn logs export <zone_uuid> --format ndjson --fields host,path,status | jq .`,
 		Args: cobra.ExactArgs(1),
@@ -69,9 +72,15 @@ func runLogsExport(cmd *cobra.Command, args []string) error {
 	}
 	outPath, _ := cmd.Flags().GetString("out")
 	force, _ := cmd.Flags().GetBool("force")
-	if outPath != "" && !force {
-		if _, err := os.Stat(outPath); err == nil {
-			return fmt.Errorf("%s exists: use --force to overwrite it", outPath)
+	if outPath != "" {
+		// Lstat, not Stat: a symlink (even a dangling one) is never followed.
+		if fi, err := os.Lstat(outPath); err == nil {
+			if fi.Mode()&os.ModeSymlink != 0 {
+				return fmt.Errorf("%s is a symbolic link: choose the real path", outPath)
+			}
+			if !force {
+				return fmt.Errorf("%s exists: use --force to overwrite it", outPath)
+			}
 		}
 	}
 	sel.warnVisitor(cmd.ErrOrStderr())
@@ -100,27 +109,26 @@ func runLogsExport(cmd *cobra.Command, args []string) error {
 		return decorateLogsError(err, sel.q)
 	}
 	exp := out.Export
+	// NDJSON keeps its JSON escapes valid (\u202e, not \u{202e}); CSV has no escapes, so \xNN and \u{X} it is.
 	content := output.SafeExport(exp.Content)
-
-	if cmdutil.IsJSON(cmd) {
-		exp.Content = content
-		return output.PrintJSON(exp)
+	if format == "NDJSON" {
+		content = string(output.SafeJSON([]byte(exp.Content)))
 	}
+
 	if outPath != "" {
-		flags := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
-		f, err := os.OpenFile(outPath, flags, 0o600)
-		if err != nil {
-			return err
-		}
-		if _, err := f.WriteString(content); err != nil {
-			f.Close()
-			return err
-		}
-		if err := f.Close(); err != nil {
+		if err := writeExportFile(outPath, content); err != nil {
 			return err
 		}
 		fmt.Fprintf(cmd.ErrOrStderr(), "Wrote %d rows to %s\n", exp.Rows, outPath)
-	} else {
+	}
+	if cmdutil.IsJSON(cmd) {
+		if outPath != "" {
+			exp.Content = "" // the data is in the file
+		}
+		if err := output.PrintJSONSafe(exp); err != nil {
+			return err
+		}
+	} else if outPath == "" {
 		fmt.Fprint(cmd.OutOrStdout(), content)
 		if content != "" && !strings.HasSuffix(content, "\n") {
 			fmt.Fprintln(cmd.OutOrStdout())
@@ -131,4 +139,21 @@ func runLogsExport(cmd *cobra.Command, args []string) error {
 		fmt.Fprintln(cmd.ErrOrStderr(), "The export was cut at 5000 rows or 8 MiB; narrow the window or the query to get the rest.")
 	}
 	return nil
+}
+
+// writeExportFile writes content to path with mode 0600, also when the file already existed (--force).
+func writeExportFile(path, content string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := f.Chmod(0o600); err != nil && runtime.GOOS != "windows" {
+		f.Close()
+		return err
+	}
+	if _, err := f.WriteString(content); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }

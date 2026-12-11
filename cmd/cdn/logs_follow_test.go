@@ -149,8 +149,9 @@ func TestFollowEndsWithTheSession(t *testing.T) {
 	if err != nil || out != "" || !strings.Contains(errOut, "60 minute") {
 		t.Fatalf("err=%v out=%q stderr=%q", err, out, errOut)
 	}
-	if n := len(f.got()); n != 2 { // the first read and one poll at 30 min; the next check is at 60 min
-		t.Fatalf("%d requests", n)
+	// the first read and one poll at 30 min; the next check is at 60 min; then the close of the session
+	if got := f.got(); len(got) != 3 || got[2]["tailToken"] != "T" || got[2]["tail"] != nil {
+		t.Fatalf("%d requests: %v", len(got), got)
 	}
 }
 
@@ -255,5 +256,39 @@ func TestFollowJSONIsOneObjectPerLine(t *testing.T) {
 	var row logRow
 	if err := json.Unmarshal(bytes.TrimSpace(out.Bytes()), &row); err != nil || row.RequestID != "r1" {
 		t.Fatalf("%v\n%s", err, out.String())
+	}
+}
+
+func TestFollowClosesTheTailSessionOnExit(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f := &followFake{answer: func(n int, in map[string]any) string {
+		if n == 1 {
+			cancel()
+		}
+		return pageJSON(rowJSON(tsAgo(20*time.Second), "r1", `{"status":200}`), "", `,"tailToken":"tok1"`)
+	}}
+	if _, _, err := runFollow(t, f, fastCfg(time.Minute, time.Hour), ctx); err != nil {
+		t.Fatal(err)
+	}
+	in := f.got()
+	last := in[len(in)-1]
+	if last["tailToken"] != "tok1" || last["tail"] != nil || len(in) < 3 {
+		t.Fatalf("last request %v of %d", last, len(in))
+	}
+}
+
+func TestFollowDoesNotCloseAnExpiredSession(t *testing.T) {
+	f := &followFake{answer: func(n int, in map[string]any) string {
+		if n == 0 {
+			return pageJSON("", "", `,"tailToken":"tok1"`)
+		}
+		return gqlError("RATE_LIMITED", "tail_expired", `,"retryAfterMs":0`)
+	}}
+	if _, _, err := runFollow(t, f, fastCfg(time.Minute, time.Hour), context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(f.got()); n != 2 {
+		t.Fatalf("%d requests", n)
 	}
 }

@@ -88,7 +88,8 @@ cubecli cdn logs export <zone_uuid> --format ndjson --fields host,path,status | 
 ```
 
 At most 5 000 rows and 8 MiB (whichever comes first; stderr says when the export was cut) and a window of 7 days. The
-file is created with mode 0600 and an existing one is refused without `--force`. The server prefixes a CSV cell that
+file is created with mode 0600 (an existing one is refused without `--force`, which also sets it to 0600; a symbolic
+link is always refused). With `--json` and `--out` the file is written and the summary is printed. The server prefixes a CSV cell that
 starts with `= + - @` with `'` so a spreadsheet does not run it as a formula.
 
 ## Third-party text
@@ -96,7 +97,9 @@ starts with `= + - @` with `'` so a spreadsheet does not run it as a formula.
 Paths, hostnames, User-Agent, referers and every other text the visitors control are untrusted. The table, the
 `--follow` lines, error messages and exports print them with control characters escaped (`\n`, `\r`, `\t`, `\x1b`,
 `\u{202e}` for bidirectional overrides); a backslash in a field the server marks as untrusted is doubled so the output is
-unambiguous. `--output json` keeps the values as the server sent them (JSON escapes control characters itself).
+unambiguous. `--output json` and the NDJSON export keep the values as the server sent them but write DEL, C1, bidi and the other
+invisible characters as `\uXXXX` JSON escapes, so the output stays valid JSON and never carries them raw. In CSV they
+are `\xNN` / `\u{XXXX}`.
 
 ## Permissions and visitor data
 

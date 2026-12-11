@@ -44,6 +44,22 @@ func followLogs(ctx context.Context, page pageFunc, sel *logsSelection, cfg foll
 	start := cfg.now()
 	base := sel.baseInput(cfg.window)
 	delete(base, "range")
+	var token string
+	endedOnServer := false
+	// Release the tail slot now (the organization has 2) instead of after the 30 s lease: a poll with the
+	// token and without `tail` closes the session. New context, because ctx is usually cancelled here.
+	defer func() {
+		if token == "" || endedOnServer {
+			return
+		}
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		in := cloneInput(base)
+		in["range"] = map[string]any{"minutes": 1}
+		in["limit"] = 1
+		in["tailToken"] = token
+		_, _ = page(cctx, in)
+	}()
 
 	// First page: the last rows of the window, which also opens the session and gives the token.
 	in := cloneInput(base)
@@ -54,7 +70,7 @@ func followLogs(ctx context.Context, page pageFunc, sel *logsSelection, cfg foll
 	if err != nil {
 		return stopOnCancel(ctx, decorateLogsError(err, sel.q))
 	}
-	token := p.TailToken
+	token = p.TailToken
 	seen := map[string]int64{}
 	var lastSeen int64
 	// A first page cut by its limit leaves older rows of the window unprinted on purpose: the overlap of the
@@ -116,6 +132,7 @@ func followLogs(ctx context.Context, page pageFunc, sel *logsSelection, cfg foll
 			var g *api.GQLError
 			if errors.As(err, &g) {
 				if g.Reason == "tail_expired" {
+					endedOnServer = true
 					fmt.Fprintln(r.errOut, "The tail session ended on the server. Run the command again to keep following.")
 					return nil
 				}

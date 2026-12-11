@@ -455,3 +455,120 @@ func errorsAs[T any](err error, target *T) bool {
 	}
 	return false
 }
+
+func TestExportNDJSONStaysValidWithHostileText(t *testing.T) {
+	line1, _ := json.Marshal(map[string]any{"path": "/a\u202eb\u0085c\x7fd\u009be\u200b", "n": 1})
+	line2, _ := json.Marshal(map[string]any{"ua": "x\u2060\ufeffy", "n": 2})
+	content := string(line1) + "\n" + string(line2) + "\n"
+	check := func(out string) {
+		t.Helper()
+		lines := strings.Split(strings.TrimSpace(out), "\n")
+		if len(lines) != 2 {
+			t.Fatalf("lines %q", out)
+		}
+		for i, l := range lines {
+			var m map[string]any
+			if err := json.Unmarshal([]byte(l), &m); err != nil {
+				t.Fatalf("line %d invalid JSON: %v\n%s", i, err, l)
+			}
+		}
+		if strings.ContainsAny(out, "\u202e\u0085\x7f\u009b\u200b\u2060\ufeff") {
+			t.Fatalf("raw characters left: %q", out)
+		}
+		var m map[string]any
+		_ = json.Unmarshal([]byte(lines[0]), &m)
+		if m["path"] != "/a\u202eb\u0085c\x7fd\u009be\u200b" {
+			t.Fatalf("value changed: %q", m["path"])
+		}
+	}
+	out, _, _, err := runLogsCmd(t, func(int, gqlReq) string { return exportJSON(content, 2, false) },
+		"logs", "export", testZone, "--format", "ndjson")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(out)
+	path := filepath.Join(t.TempDir(), "o.ndjson")
+	if _, _, _, err := runLogsCmd(t, func(int, gqlReq) string { return exportJSON(content, 2, false) },
+		"logs", "export", testZone, "--format", "ndjson", "--out", path); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	check(string(b))
+}
+
+func TestExportOutFileModeSymlinkAndJSON(t *testing.T) {
+	dir := t.TempDir()
+	ans := func(int, gqlReq) string { return exportJSON("a,b\n", 1, false) }
+	// an existing 0644 file becomes 0600 with --force
+	path := filepath.Join(dir, "o.csv")
+	if err := os.WriteFile(path, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := runLogsCmd(t, ans, "logs", "export", testZone, "--out", path, "--force"); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(path); st.Mode().Perm() != 0o600 {
+		t.Fatalf("mode %v", st.Mode())
+	}
+	// a symlink is refused, also with --force, and its target is untouched
+	target := filepath.Join(dir, "target")
+	_ = os.WriteFile(target, []byte("keep"), 0o600)
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip("no symlinks")
+	}
+	_, _, f, err := runLogsCmd(t, ans, "logs", "export", testZone, "--out", link, "--force")
+	if err == nil || len(f.requests()) != 0 {
+		t.Fatalf("followed the link? err=%v", err)
+	}
+	if b, _ := os.ReadFile(target); string(b) != "keep" {
+		t.Fatalf("target %q", b)
+	}
+	// --json with --out writes the file and prints the summary without the content
+	jpath := filepath.Join(dir, "j.csv")
+	out, _, _, err := runLogsCmd(t, ans, "--json", "logs", "export", testZone, "--out", jpath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(jpath); string(b) != "a,b\n" {
+		t.Fatalf("file %q", b)
+	}
+	if !strings.Contains(out, `"rows": 1`) || strings.Contains(out, "a,b") {
+		t.Fatalf("summary %q", out)
+	}
+}
+
+func TestOriginCursorRoundTrips(t *testing.T) {
+	c := logCursor{TimestampMs: 1700000000000}
+	got, err := parseLogCursor(c.String(), "ORIGIN_REQUESTS")
+	if err != nil || got.TimestampMs != c.TimestampMs || got.RequestID != "" {
+		t.Fatalf("%v %v", got, err)
+	}
+	if _, err := parseLogCursor(c.String(), "REQUESTS"); err == nil {
+		t.Fatal("empty request id accepted for requests")
+	}
+	if _, err := parseLogCursor("1700000000000:", "SECURITY_EVENTS"); err == nil {
+		t.Fatal("empty request id accepted for security_events")
+	}
+	_, _, f, err := runLogsCmd(t, func(int, gqlReq) string { return pageJSON("", "", "") },
+		"logs", testZone, "--dataset", "origin_requests", "--cursor", "1700000000000:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, _ := f.requests()[0].Vars["input"].(map[string]any)["after"].(map[string]any)
+	if after["timestampMs"] != 1.7e12 {
+		t.Fatalf("after %v", after)
+	}
+}
+
+func TestJSONOutputEscapesTerminalCharacters(t *testing.T) {
+	vals := `{"path":"/a\u007fb\u009bc` + "\u202e" + `d"}`
+	out, _, _, err := runLogsCmd(t, func(int, gqlReq) string { return pageJSON(rowJSON(1796946000100, "r1", vals), "", "") },
+		"logs", testZone, "--output", "json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.ContainsAny(out, "\x7f\u009b\u202e") || !json.Valid([]byte(out)) {
+		t.Fatalf("raw characters in %q", out)
+	}
+}
