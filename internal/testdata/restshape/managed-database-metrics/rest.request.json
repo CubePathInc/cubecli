@@ -2,7 +2,7 @@
   "method": "GET",
   "path": "/managed-databases/5b4a3928-1716-4504-b3a2-918273645546/metrics",
   "query": {
-    "metrics": "cpu_usage,connections",
+    "metrics": "cpu,connections",
     "time_range": "1h"
   },
   "status": 200

@@ -156,7 +156,7 @@ func TestShowGivesTheRESTBlocksFromGraphQL(t *testing.T) {
 func TestMetricsGiveTheRESTOutput(t *testing.T) {
 	fx := restfix.Load(t, "managed-database-metrics")
 	out, reqs, err := cmdtest.RunR(t, NewCmd(), func(cmdtest.Request) (int, string) { return 200, fx.GraphQL },
-		"metrics", "5b4a3928-1716-4504-b3a2-918273645546", "--metric", "cpu_usage,connections", "--json")
+		"metrics", "5b4a3928-1716-4504-b3a2-918273645546", "--metric", "cpu,connections", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}

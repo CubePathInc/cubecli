@@ -7,7 +7,7 @@
         "step": 300,
         "series": [
           {
-            "name": "cpu_usage",
+            "name": "cpu",
             "unit": "PERCENT",
             "points": [
               {"ts": 1796116800, "value": 12.5},
