@@ -119,6 +119,7 @@ func TestEventsGiveTheRESTOutput(t *testing.T) {
 	page := map[string]any{"events": want["events"], "next_cursor": want["next_cursor"]}
 	for _, e := range page["events"].([]any) {
 		e.(map[string]any)["rule_kind"] = "unknown" // an event with no rule name: see the contract test of gqlread
+		delete(e.(map[string]any), "bot_score")     // no GraphQL field: see the contract test of gqlread
 	}
 	restfix.Equal(t, fx.ID, out, page)
 }

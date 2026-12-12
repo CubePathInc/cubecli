@@ -3,7 +3,7 @@ query KubernetesNodeMetrics($uuid: ID!, $range: TimeRange!) {
     nodes {
       name
       metrics(range: $range) { start end step series { name unit points { ts value } } }
-      vps { metrics(range: $range, metrics: [CPU_USAGE]) { series { name unit points { ts value } } } }
+      vps { metrics(range: $range, metrics: [CPU_USAGE, DISK_READ, DISK_WRITE, NETWORK_RECEIVE, NETWORK_TRANSMIT, MEMORY_USAGE]) { series { name unit points { ts value } } } }
     }
   }
 }

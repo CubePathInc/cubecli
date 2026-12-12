@@ -315,6 +315,9 @@ func TestContractSecurity(t *testing.T) {
 			// "unknown" for an empty `rule` unless the reason is waf or empty_ua, and so does the client.
 			for _, e := range rest["events"].([]any) {
 				e.(map[string]any)["rule_kind"] = "unknown"
+				// REST bot_score has no GraphQL field: CdnSecurityEvent of the frozen contract has no botScore, so
+				// the client cannot give it (a known loss, see the note of cdn-security-events in index.json).
+				delete(e.(map[string]any), "bot_score")
 			}
 		})
 	})

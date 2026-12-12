@@ -248,7 +248,7 @@
         "skills",
         "dashboard"
       ],
-      "note": "country_code is country (ISO alpha-2); country_name has no GraphQL field: the client maps the code to a name (Intl.DisplayNames or its own table).",
+      "note": "country_code is country (ISO alpha-2); country_name has no GraphQL field and the REST route fills it with the same code (country_name = country in cubepath-api), so there is no name to recover: a client that wants a display name maps the code itself (Intl.DisplayNames or its own table) and must not expect the REST one.",
       "graphql": {
         "fields": [
           "cdnTopCountries"
@@ -392,7 +392,7 @@
         "cubecli",
         "dashboard"
       ],
-      "note": "REST action, rule_kind, rule_uuid, rule_name, rule_type are resolved by cubepath-api from the reason and the rule matcher (action_for_reason, RuleResolver): GraphQL returns blockReason and rule (raw matcher) and the client resolves them. next_cursor (opaque string) is nextCursor (timestampMs, requestId) passed as `after`. retention_days has no GraphQL field. REST ja4 null is '' in GraphQL for a row with no fingerprint. The cursor of this fixture is the base64url of {t,i} the REST route builds.",
+      "note": "REST action, rule_kind, rule_uuid, rule_name, rule_type are resolved by cubepath-api from the reason and the rule matcher (action_for_reason, RuleResolver): GraphQL returns blockReason and rule (raw matcher) and the client resolves them. In these fixtures both events have an empty rule and a reason that is not a system one, so RuleResolver.resolve gives rule_kind unknown (system is only for waf, the managed rules and empty_ua without a rule). REST bot_score (1 to 99, null when the request had no browser signals) has NO GraphQL field: CdnSecurityEvent of the frozen contract has no botScore, so a client that moves to GraphQL loses it. It is a known loss, not a translation (an additive field would fix it, the contract is not changed here). next_cursor (opaque string) is nextCursor (timestampMs, requestId) passed as `after`. retention_days has no GraphQL field. REST ja4 null is '' in GraphQL for a row with no fingerprint. The cursor of this fixture is the base64url of {t,i} the REST route builds.",
       "graphql": {
         "fields": [
           "cdnSecurityEvents"
@@ -502,7 +502,7 @@
         "python-sdk",
         "ansible"
       ],
-      "note": "The node is one element of KubernetesCluster.nodes (filter by name in the client). Kubelet series are renamed: cpu_m (millicores) becomes cpu_usage (RATIO of the allocatable CPU: cpu_m / 2000 in this fixture, 2000 m being the node's allocatable), mem_bytes becomes memory_usage (same bytes), ready is the same. The REST vps_* series come from nodes.vps.metrics (names without the vps_ prefix; only cpu_usage is shown). The vps selection uses the VPSMetric enum value CPU_USAGE.",
+      "note": "The node is one element of KubernetesCluster.nodes (filter by name in the client). Kubelet series are renamed: cpu_m (millicores) becomes cpu_usage (RATIO of the allocatable CPU: cpu_m / 2000 in this fixture, 2000 m being the node's allocatable), mem_bytes becomes memory_usage (same bytes), ready is the same. The REST route always returns the six vps_* series (VPS_METRICS: cpu_usage, disk_read_usage, disk_write_usage, network_receive_usage, network_transmit_usage, memory_usage) next to the kubelet ones; they come from nodes.vps.metrics (names without the vps_ prefix). GraphQL returns only what `metrics:` lists, so a client that must give the same output as REST asks for all six VPSMetric values (CPU_USAGE, DISK_READ, DISK_WRITE, NETWORK_RECEIVE, NETWORK_TRANSMIT, MEMORY_USAGE), as this query does; asking only for [CPU_USAGE] drops five series.",
       "graphql": {
         "fields": [
           "kubernetesCluster"
@@ -513,6 +513,44 @@
         0.25,
         0.225
       ]
+    },
+    {
+      "id": "managed-database-detail",
+      "rest": {
+        "method": "GET",
+        "path": "/managed-databases/{database}"
+      },
+      "consumers": [
+        "cubecli",
+        "ansible"
+      ],
+      "note": "Only the blocks F15 replaces: engine_version, health, metrics_available and nodes (the rest of the detail stays REST: name, plan, endpoint, backups...). camelCase becomes snake_case, polledAt, lastArchivedTs and the other timestamps stay Unix seconds, `details` is a dict in REST holding only the keys the engine has (the null ones of the flat GraphQL type are left out). In ClickHouse and Kafka the fields are the service's, as REST.",
+      "graphql": {
+        "fields": [
+          "managedDatabase"
+        ]
+      }
+    },
+    {
+      "id": "managed-database-metrics",
+      "rest": {
+        "method": "GET",
+        "path": "/managed-databases/{database}/metrics"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "ansible"
+      ],
+      "note": "The REST `metrics` object (name -> [[ts, value]]) is series[] ({name, unit, points}) of ManagedDatabase.metrics; time_range 1h is TimeRange H1 (only 1h 3h 6h 12h 24h 3d 7d 30d exist) and the `metrics` list is the `metrics` argument (null = the default list of the engine). Same series names. start, end and step are the same. B.2: the route is deleted after F15.",
+      "graphql": {
+        "fields": [
+          "managedDatabase"
+        ]
+      }
     },
     {
       "id": "object-storage-event-deliveries",
@@ -556,44 +594,6 @@
       "graphql": {
         "fields": [
           "objectStorageUsage"
-        ]
-      }
-    },
-    {
-      "id": "managed-database-metrics",
-      "rest": {
-        "method": "GET",
-        "path": "/managed-databases/{database}/metrics"
-      },
-      "consumers": [
-        "cubecli",
-        "go-sdk",
-        "node-sdk",
-        "php-sdk",
-        "python-sdk",
-        "ansible"
-      ],
-      "note": "The REST `metrics` object (name -> [[ts, value]]) is series[] ({name, unit, points}) of ManagedDatabase.metrics; time_range 1h is TimeRange H1 (only 1h 3h 6h 12h 24h 3d 7d 30d exist) and the `metrics` list is the `metrics` argument (null = the default list of the engine). Same series names. start, end and step are the same. B.2: the route is deleted after F15.",
-      "graphql": {
-        "fields": [
-          "managedDatabase"
-        ]
-      }
-    },
-    {
-      "id": "managed-database-detail",
-      "rest": {
-        "method": "GET",
-        "path": "/managed-databases/{database}"
-      },
-      "consumers": [
-        "cubecli",
-        "ansible"
-      ],
-      "note": "Only the blocks F15 replaces: engine_version, health, metrics_available and nodes (the rest of the detail stays REST: name, plan, endpoint, backups...). camelCase becomes snake_case, polledAt, lastArchivedTs and the other timestamps stay Unix seconds, `details` is a dict in REST holding only the keys the engine has (the null ones of the flat GraphQL type are left out). In ClickHouse and Kafka the fields are the service's, as REST.",
-      "graphql": {
-        "fields": [
-          "managedDatabase"
         ]
       }
     }

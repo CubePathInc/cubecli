@@ -7,25 +7,25 @@
   "data": [
     {
       "country_code": "ES",
-      "country_name": "Spain",
+      "country_name": "ES",
       "requests": 310000,
       "bandwidth": 11000000000
     },
     {
       "country_code": "US",
-      "country_name": "United States",
+      "country_name": "US",
       "requests": 262000,
       "bandwidth": 9400000000
     },
     {
       "country_code": "DE",
-      "country_name": "Germany",
+      "country_name": "DE",
       "requests": 120000,
       "bandwidth": 4100000000
     },
     {
       "country_code": "FR",
-      "country_name": "France",
+      "country_name": "FR",
       "requests": 98000,
       "bandwidth": 3300000000
     }

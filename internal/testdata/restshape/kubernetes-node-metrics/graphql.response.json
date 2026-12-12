@@ -85,6 +85,96 @@
                       "value": 0.23
                     }
                   ]
+                },
+                {
+                  "name": "disk_read_usage",
+                  "unit": "BYTES_PER_SECOND",
+                  "points": [
+                    {
+                      "ts": 1796116800,
+                      "value": 120000.0
+                    },
+                    {
+                      "ts": 1796117100,
+                      "value": 95000.0
+                    },
+                    {
+                      "ts": 1796117400,
+                      "value": 130000.0
+                    }
+                  ]
+                },
+                {
+                  "name": "disk_write_usage",
+                  "unit": "BYTES_PER_SECOND",
+                  "points": [
+                    {
+                      "ts": 1796116800,
+                      "value": 310000.0
+                    },
+                    {
+                      "ts": 1796117100,
+                      "value": 280000.0
+                    },
+                    {
+                      "ts": 1796117400,
+                      "value": 295000.0
+                    }
+                  ]
+                },
+                {
+                  "name": "network_receive_usage",
+                  "unit": "BYTES_PER_SECOND",
+                  "points": [
+                    {
+                      "ts": 1796116800,
+                      "value": 450000.0
+                    },
+                    {
+                      "ts": 1796117100,
+                      "value": 520000.0
+                    },
+                    {
+                      "ts": 1796117400,
+                      "value": 480000.0
+                    }
+                  ]
+                },
+                {
+                  "name": "network_transmit_usage",
+                  "unit": "BYTES_PER_SECOND",
+                  "points": [
+                    {
+                      "ts": 1796116800,
+                      "value": 380000.0
+                    },
+                    {
+                      "ts": 1796117100,
+                      "value": 410000.0
+                    },
+                    {
+                      "ts": 1796117400,
+                      "value": 395000.0
+                    }
+                  ]
+                },
+                {
+                  "name": "memory_usage",
+                  "unit": "BYTES",
+                  "points": [
+                    {
+                      "ts": 1796116800,
+                      "value": 1900000000.0
+                    },
+                    {
+                      "ts": 1796117100,
+                      "value": 1910000000.0
+                    },
+                    {
+                      "ts": 1796117400,
+                      "value": 1905000000.0
+                    }
+                  ]
                 }
               ]
             }
