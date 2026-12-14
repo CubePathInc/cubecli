@@ -81,7 +81,7 @@ Routes of annex B that have no external consumer (`rule-impact`, `attack-inciden
 
 ## How to copy them
 
-`scripts/sync-restshape.sh` copies the fixtures to the public repos of `/home/devops/cubepath-repos-public` (and the
+`scripts/sync-restshape.sh` copies the fixtures to the public repos under `--repos-root DIR` (and the
 two private ones that use them) at the path each uses, keeping only the routes whose consumers include that repo. It
 never commits and does nothing without `--apply`. The two private repos (dashboard, web-v2) are only written when
 `--private-root DIR` says where they live (no default, so the main checkouts are never touched by accident); without
