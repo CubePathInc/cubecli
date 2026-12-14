@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -41,6 +42,12 @@ of "cubecli baremetal list" (8-4-4-4-12 hex). Server numbers are not accepted.`,
 			osName, _ := cmd.Flags().GetString("os")
 			diskLayout, _ := cmd.Flags().GetString("disk-layout")
 			sshKeyIDs, _ := cmd.Flags().GetIntSlice("ssh")
+			billingPeriod, _ := cmd.Flags().GetString("billing-period")
+			paymentMethod, _ := cmd.Flags().GetString("payment-method")
+			idemKey, _ := cmd.Flags().GetString("idempotency-key")
+
+			paymentMethod = strings.ReplaceAll(strings.ToLower(strings.TrimSpace(paymentMethod)), "-", "_")
+			billingPeriod = strings.ToLower(strings.TrimSpace(billingPeriod))
 
 			body := map[string]interface{}{
 				"location_name": location,
@@ -62,16 +69,43 @@ of "cubecli baremetal list" (8-4-4-4-12 hex). Server numbers are not accepted.`,
 				body["ssh_key_ids"] = sshKeyIDs
 			}
 
+			if billingPeriod != "" {
+				body["billing_period"] = billingPeriod
+			}
+			if paymentMethod != "" {
+				body["payment_method"] = paymentMethod
+			}
+
+			var headers map[string]string
+			generatedKey := false
+			if paymentMethod == "bank_transfer" {
+				if idemKey == "" {
+					idemKey = newIdempotencyKey()
+					generatedKey = true
+				}
+			}
+			if idemKey != "" {
+				headers = map[string]string{"Idempotency-Key": idemKey}
+			}
+
 			s := output.NewSpinner("Deploying baremetal server...")
 			s.Start()
-			resp, err := client.Post(fmt.Sprintf("/baremetal/deploy/%d", projectID), body)
+			resp, err := client.PostWithHeaders(fmt.Sprintf("/baremetal/deploy/%d", projectID), body, headers)
 			s.Stop()
+			if generatedKey && !cmdutil.IsJSON(cmd) {
+				fmt.Fprintf(os.Stderr, "Idempotency-Key: %s (pass it with --idempotency-key to retry this order safely)\n", idemKey)
+			}
 			if err != nil {
 				return err
 			}
 
 			if cmdutil.IsJSON(cmd) {
 				return output.PrintJSON(json.RawMessage(resp))
+			}
+
+			if paymentMethod == "bank_transfer" {
+				printBankTransfer(resp)
+				return nil
 			}
 
 			output.PrintSuccess("Baremetal server deployment initiated")
@@ -586,6 +620,9 @@ of "cubecli baremetal list" (8-4-4-4-12 hex). Server numbers are not accepted.`,
 	baremetalDeployCmd.Flags().String("os", "", "OS name")
 	baremetalDeployCmd.Flags().String("disk-layout", "", "Disk layout name")
 	baremetalDeployCmd.Flags().IntSliceP("ssh", "s", nil, "SSH key IDs")
+	baremetalDeployCmd.Flags().String("billing-period", "monthly", "Billing period: monthly, quarterly, semiannually or yearly")
+	baremetalDeployCmd.Flags().String("payment-method", "card", "Payment method: card or bank_transfer")
+	baremetalDeployCmd.Flags().String("idempotency-key", "", "Idempotency key for bank transfer orders (generated and printed when omitted)")
 	baremetalDeployCmd.MarkFlagRequired("project")
 	baremetalDeployCmd.MarkFlagRequired("location")
 	baremetalDeployCmd.MarkFlagRequired("model")

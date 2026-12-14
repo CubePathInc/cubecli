@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/CubePathInc/cubecli/internal/api"
+	"github.com/CubePathInc/cubecli/internal/cmdtest"
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
 	"github.com/spf13/cobra"
 )
@@ -108,5 +109,82 @@ func TestReinstallCancel(t *testing.T) {
 	}
 	if len(reqs) != 1 || reqs[0].Method != http.MethodDelete || reqs[0].Path != "/baremetal/"+testUUID+"/reinstall" {
 		t.Fatalf("got %+v", reqs)
+	}
+}
+
+func TestDeployBillingPeriodAndCard(t *testing.T) {
+	out, reqs, err := cmdtest.Run(t, NewCmd(), nil, "deploy", "-p", "3", "-l", "BCN", "-m", "m1",
+		"--hostname", "h", "--password", "pw", "--billing-period", "yearly")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = out
+	r := cmdtest.Last(reqs)
+	if r.Path != "/baremetal/deploy/3" {
+		t.Fatalf("path %s", r.Path)
+	}
+	b := r.Obj()
+	if b["billing_period"] != "yearly" || b["payment_method"] != "card" {
+		t.Fatalf("body %v", b)
+	}
+	if r.Header.Get("Idempotency-Key") != "" {
+		t.Fatal("card order must not send Idempotency-Key")
+	}
+}
+
+const bankAnswer = `{"detail":"ok","status":"awaiting_payment","payment_method":"bank_transfer","hostname":"h","model":"m1","location":"BCN","billing_period":"quarterly","total":300.5,"currency":"USD","invoice_number":"INV-77","due_date":"2026-12-17","bank_info":{"beneficiary":"CubePath Inc.","accounts":[{"currency":"USD","fields":[{"label":"IBAN","value":"ES00 1234"},{"label":"Swift/BIC","value":"SWFT"}]}],"reference":"INV-77"}}`
+
+func TestDeployBankTransferGivenKey(t *testing.T) {
+	out, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 200, bankAnswer },
+		"deploy", "-p", "3", "-l", "BCN", "-m", "m1", "--hostname", "h", "--password", "pw",
+		"--billing-period", "quarterly", "--payment-method", "bank-transfer", "--idempotency-key", "k-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := cmdtest.Last(reqs)
+	if r.Obj()["payment_method"] != "bank_transfer" || r.Obj()["billing_period"] != "quarterly" {
+		t.Fatalf("body %v", r.Obj())
+	}
+	if r.Header.Get("Idempotency-Key") != "k-1" {
+		t.Fatalf("key %q", r.Header.Get("Idempotency-Key"))
+	}
+	for _, want := range []string{"awaiting payment", "INV-77", "300.50 USD", "2026-12-17", "CubePath Inc.", "ES00 1234", "SWFT", "Reference:", "payment is received"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestDeployBankTransferGeneratedKey(t *testing.T) {
+	_, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 200, bankAnswer },
+		"deploy", "-p", "3", "-l", "BCN", "-m", "m1", "--hostname", "h", "--password", "pw", "--payment-method", "bank_transfer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := cmdtest.Last(reqs).Header.Get("Idempotency-Key")
+	if len(k) != 36 || k[14] != '4' {
+		t.Fatalf("generated key %q", k)
+	}
+}
+
+func TestDeployBankTransferJSON(t *testing.T) {
+	out, _, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 200, bankAnswer },
+		"--json", "deploy", "-p", "3", "-l", "BCN", "-m", "m1", "--hostname", "h", "--password", "pw", "--payment-method", "bank_transfer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `"invoice_number"`) || !strings.Contains(out, `"bank_info"`) {
+		t.Fatalf("json output %s", out)
+	}
+}
+
+func TestModelListShowsPeriodPrices(t *testing.T) {
+	models := `{"locations":[{"location_name":"BCN","models":[{"model_name":"m1","cpu":"x","ram_size":64,"ram_type":"DDR5","disk_size":"1TB","disk_type":"NVMe","port":1,"price":100,"setup":0,"stock_available":2,"discount_value":0,"discount_type":"fixed","prices":[{"period":"monthly","months":1,"price":100,"setup_fee":0,"monthly_equivalent":100,"discount_percent":0},{"period":"quarterly","months":3,"price":270,"setup_fee":0,"monthly_equivalent":90,"discount_percent":10}]}]}]}`
+	out, _, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 200, models }, "model", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "3m $90.00/mo (-10%)") || strings.Contains(out, "6m") {
+		t.Fatalf("output:\n%s", out)
 	}
 }

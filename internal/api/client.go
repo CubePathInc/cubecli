@@ -62,11 +62,15 @@ func (c *Client) doRequest(method, path string, body interface{}) (json.RawMessa
 }
 
 func (c *Client) doRaw(method, path, contentType string, data []byte) (json.RawMessage, error) {
+	return c.doRawHeaders(method, path, contentType, data, nil)
+}
+
+func (c *Client) doRawHeaders(method, path, contentType string, data []byte, headers map[string]string) (json.RawMessage, error) {
 	token, err := c.Auth.Token()
 	if err != nil {
 		return nil, err
 	}
-	resp, err := c.send(method, path, contentType, data, token)
+	resp, err := c.send(method, path, contentType, data, token, headers)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +79,7 @@ func (c *Client) doRaw(method, path, contentType string, data []byte) (json.RawM
 		// once and retry. API tokens are not refreshable and keep the 401.
 		if fresh, rerr := c.Auth.Refresh(token); rerr == nil {
 			resp.Body.Close()
-			if resp, err = c.send(method, path, contentType, data, fresh); err != nil {
+			if resp, err = c.send(method, path, contentType, data, fresh, headers); err != nil {
 				return nil, err
 			}
 		} else if !errors.Is(rerr, errNotRefreshable) {
@@ -101,7 +105,7 @@ func (c *Client) doRaw(method, path, contentType string, data []byte) (json.RawM
 	return json.RawMessage(respBody), nil
 }
 
-func (c *Client) send(method, path, contentType string, data []byte, token string) (*http.Response, error) {
+func (c *Client) send(method, path, contentType string, data []byte, token string, headers map[string]string) (*http.Response, error) {
 	var reqBody io.Reader
 	if data != nil {
 		reqBody = bytes.NewReader(data)
@@ -114,6 +118,9 @@ func (c *Client) send(method, path, contentType string, data []byte, token strin
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("User-Agent", version.UserAgent())
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
 
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
@@ -128,6 +135,18 @@ func (c *Client) Get(path string) (json.RawMessage, error) {
 
 func (c *Client) Post(path string, body interface{}) (json.RawMessage, error) {
 	return c.doRequest(http.MethodPost, path, body)
+}
+
+// PostWithHeaders is Post with extra request headers (for example Idempotency-Key).
+func (c *Client) PostWithHeaders(path string, body interface{}, headers map[string]string) (json.RawMessage, error) {
+	var data []byte
+	if body != nil {
+		var err error
+		if data, err = json.Marshal(body); err != nil {
+			return nil, fmt.Errorf("failed to marshal request body: %w", err)
+		}
+	}
+	return c.doRawHeaders(http.MethodPost, path, "application/json", data, headers)
 }
 
 func (c *Client) Put(path string, body interface{}) (json.RawMessage, error) {

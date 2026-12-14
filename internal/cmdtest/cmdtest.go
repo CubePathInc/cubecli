@@ -25,6 +25,7 @@ type Request struct {
 	ContentType string
 	Raw         []byte
 	Body        interface{} // decoded JSON body, nil when empty or not JSON
+	Header      http.Header
 }
 
 // Obj returns the body as a JSON object.
@@ -53,7 +54,7 @@ func Run(t *testing.T, group *cobra.Command, respond Responder, args ...string) 
 			path += "?" + r.URL.RawQuery
 		}
 		mu.Lock()
-		reqs = append(reqs, Request{r.Method, path, r.Header.Get("Content-Type"), raw, body})
+		reqs = append(reqs, Request{r.Method, path, r.Header.Get("Content-Type"), raw, body, r.Header.Clone()})
 		mu.Unlock()
 
 		status, out := 0, ""

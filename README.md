@@ -251,6 +251,18 @@ A server is named by its uuid wherever a command takes `<uuid>` (the ID column o
 so a script that passed a number has to pass the uuid instead. The baremetal target of
 a route, BGP peer, load balancer or alert is the uuid too.
 
+`baremetal deploy` takes `--billing-period monthly|quarterly|semiannually|yearly` (months paid up
+front and renewed at the same period; default `monthly`), `--payment-method card|bank_transfer`
+(default `card`) and `--idempotency-key <key>`. A bank transfer order charges nothing: it creates an
+unpaid invoice due in 3 days, prints the bank details and the server is delivered when the payment is
+received. It always sends an `Idempotency-Key`: yours, or a generated one that is printed so you can
+retry the same order safely. Bank transfer cannot be combined with account balance.
+
+```bash
+cubecli baremetal deploy -p 1 -l Barcelona -m <model> --hostname srv1 --password '...' \
+  --billing-period yearly --payment-method bank_transfer
+```
+
 | Command | Description |
 |---------|-------------|
 | `cubecli baremetal deploy` | Deploy a new baremetal server |
@@ -263,7 +275,7 @@ a route, BGP peer, load balancer or alert is the uuid too.
 | `cubecli baremetal rescue <uuid>` | Boot into rescue mode |
 | `cubecli baremetal reset-bmc <uuid>` | Reset the BMC |
 | `cubecli baremetal ipmi <uuid>` | Open the remote console (IPMI or KVM) with a temporary username and password |
-| `cubecli baremetal model list` | List available models |
+| `cubecli baremetal model list` | List available models, with the monthly equivalent and saving of each longer billing period the model sells |
 | `cubecli baremetal os <uuid>` | Installable OS and disk layouts |
 | `cubecli baremetal protection\|move-project <uuid>` | Protection and project moves |
 | `cubecli baremetal ssh-key add\|remove <uuid> <key_id>` | SSH keys of a server |

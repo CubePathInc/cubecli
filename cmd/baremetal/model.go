@@ -3,6 +3,7 @@ package baremetal
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
 	"github.com/CubePathInc/cubecli/internal/output"
@@ -41,16 +42,23 @@ func addModelCmd(parent *cobra.Command) {
 					LocationName string `json:"location_name"`
 					Description  string `json:"description"`
 					Models       []struct {
-						ModelName      string  `json:"model_name"`
-						CPU            string  `json:"cpu"`
-						RAMSize        int     `json:"ram_size"`
-						RAMType        string  `json:"ram_type"`
-						DiskSize       string  `json:"disk_size"`
-						DiskType       string  `json:"disk_type"`
-						Port           int     `json:"port"`
-						Price          float64 `json:"price"`
-						Setup          float64 `json:"setup"`
-						StockAvailable int     `json:"stock_available"`
+						ModelName string  `json:"model_name"`
+						CPU       string  `json:"cpu"`
+						RAMSize   int     `json:"ram_size"`
+						RAMType   string  `json:"ram_type"`
+						DiskSize  string  `json:"disk_size"`
+						DiskType  string  `json:"disk_type"`
+						Port      int     `json:"port"`
+						Price     float64 `json:"price"`
+						Setup     float64 `json:"setup"`
+						Prices    []struct {
+							Period            string  `json:"period"`
+							Months            int     `json:"months"`
+							Price             float64 `json:"price"`
+							MonthlyEquivalent float64 `json:"monthly_equivalent"`
+							DiscountPercent   float64 `json:"discount_percent"`
+						} `json:"prices"`
+						StockAvailable int `json:"stock_available"`
 					} `json:"models"`
 				} `json:"locations"`
 			}
@@ -58,7 +66,7 @@ func addModelCmd(parent *cobra.Command) {
 				return fmt.Errorf("failed to parse response: %w", err)
 			}
 
-			t := output.NewTable("Baremetal Models", []string{"Model", "CPU", "RAM", "Disk", "Port", "Price/Month", "Setup", "Location", "Available"})
+			t := output.NewTable("Baremetal Models", []string{"Model", "CPU", "RAM", "Disk", "Port", "Price/Month", "Longer periods", "Setup", "Location", "Available"})
 			for _, loc := range models.Locations {
 				for _, m := range loc.Models {
 					if inStock && m.StockAvailable == 0 {
@@ -73,6 +81,18 @@ func addModelCmd(parent *cobra.Command) {
 						availability = fmt.Sprintf("Yes (%d)", m.StockAvailable)
 					}
 
+					var periods []string
+					for _, p := range m.Prices {
+						if p.Months <= 1 || p.Period == "monthly" {
+							continue
+						}
+						periods = append(periods, formatPeriodPrice(p.Months, p.MonthlyEquivalent, p.DiscountPercent))
+					}
+					longer := "-"
+					if len(periods) > 0 {
+						longer = strings.Join(periods, ", ")
+					}
+
 					t.AddRow(
 						m.ModelName,
 						m.CPU,
@@ -80,6 +100,7 @@ func addModelCmd(parent *cobra.Command) {
 						fmt.Sprintf("%s %s", m.DiskSize, m.DiskType),
 						fmt.Sprintf("%d Gbps", m.Port),
 						fmt.Sprintf("$%.2f", m.Price),
+						longer,
 						fmt.Sprintf("$%.2f", m.Setup),
 						loc.LocationName,
 						output.FormatStatus(availability),
@@ -96,4 +117,13 @@ func addModelCmd(parent *cobra.Command) {
 
 	modelCmd.AddCommand(modelListCmd)
 	parent.AddCommand(modelCmd)
+}
+
+// formatPeriodPrice renders one multi-month row, e.g. "3m $90.00/mo (-10%)".
+func formatPeriodPrice(months int, monthlyEquivalent, discountPercent float64) string {
+	out := fmt.Sprintf("%dm $%.2f/mo", months, monthlyEquivalent)
+	if discountPercent > 0 {
+		out += fmt.Sprintf(" (-%g%%)", discountPercent)
+	}
+	return out
 }
