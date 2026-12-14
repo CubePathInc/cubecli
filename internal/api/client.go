@@ -66,6 +66,9 @@ func (c *Client) doRaw(method, path, contentType string, data []byte) (json.RawM
 }
 
 func (c *Client) doRawHeaders(method, path, contentType string, data []byte, headers map[string]string) (json.RawMessage, error) {
+	if err := validateRequestPath(path); err != nil {
+		return nil, err
+	}
 	token, err := c.Auth.Token()
 	if err != nil {
 		return nil, err
