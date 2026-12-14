@@ -51,8 +51,8 @@ end to end with `--json`. They pass with these differences, which are fields Gra
   reason is `waf` or `empty_ua`.
 - `cdn security-top`: `by=rule` gets the name of the rule from the zone's rules and `by=reason` the readable label of
   the few reasons that have one, as REST did. `retention_days` is 30.
-- `cdn events`: `bot_score` is no longer returned. The REST route gave it (`event.get('bot_score') or None`) and the public
-  schema has no such field, so the column is gone from the JSON output until the contract adds `botScore`.
+- `cdn events`: `bot_score` is `botScore` of the event (1 to 99, null when the request had no score), as the REST route
+  gave it.
 - `ddos-mitigation traffic capture|stats`: `endTime` is the end of the window rounded up to the second, `startTime` is cut.
 - `ddos-mitigation traffic stats`: the per-second rates and the totals are computed from the buckets and
   `intervalSeconds`, as `merge_traffic_buckets` did (`count / interval`, `bytes * 8 / interval`, two decimals). The

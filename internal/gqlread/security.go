@@ -23,7 +23,7 @@ const (
   cdnSecurityEvents(zoneUuid: $zoneUuid, minutes: $minutes, limit: $limit, after: $after, filter: $filter) {
     events {
       timestampMs clientIp country asn asnOrg host method path status userAgent blockReason rule
-      requestId pop ja4 wouldRule wouldReason
+      requestId pop ja4 wouldRule wouldReason botScore
     }
     nextCursor { timestampMs requestId }
     visitorDataVisible
@@ -351,7 +351,7 @@ func ShapeEvents(data json.RawMessage, rules *Rules) (json.RawMessage, error) {
 			{"timestamp", tsMsZ(e.i64("timestampMs"))}, {"action", action}, {"reason", reason},
 			{"rule_kind", info.kind}, {"rule_uuid", info.uuid}, {"rule_name", info.name}, {"rule_type", info.ruleTyp},
 			{"status", e.num("status")}, {"client_ip", e.nullable("clientIp")}, {"user_agent", e.nullable("userAgent")}, {"ja4", ja4},
-			{"country", e.str("country")}, {"asn", e.num("asn")}, {"asn_org", e.str("asnOrg")}, {"host", e.str("host")},
+			{"bot_score", e.nullable("botScore")}, {"country", e.str("country")}, {"asn", e.num("asn")}, {"asn_org", e.str("asnOrg")}, {"host", e.str("host")},
 			{"method", e.str("method")}, {"path", e.str("path")}, {"request_id", e.str("requestId")}, {"pop", e.str("pop")},
 		})
 	}

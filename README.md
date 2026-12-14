@@ -386,8 +386,7 @@ cubecli lists items remove <uuid> --file gone.txt
 CDN analytics (`cdn metrics ...`, `cdn events`, `cdn security-top`), DDoS traffic capture and stats, Kubernetes metrics and
 Object Storage usage and event deliveries are read over the GraphQL API with the same flags and the same `--json` output
 as before (see [docs/graphql-reads.md](docs/graphql-reads.md)). Every request, REST or GraphQL, sends `User-Agent:
-CubeCLI/<version>` and `X-CubePath-Client: cubecli/<version>`. The one loss: `cdn events` no longer returns `bot_score`
-(the public schema has no such field).
+CubeCLI/<version>` and `X-CubePath-Client: cubecli/<version>`.
 
 ```bash
 # Server errors of the last hour that missed the cache
