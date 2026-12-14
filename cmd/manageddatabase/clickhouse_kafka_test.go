@@ -101,11 +101,14 @@ func TestShowClickHouseService(t *testing.T) {
 "endpoint_host":"abcd.cubemdb.io","endpoint_port":9440,
 "plan":{"uuid":"p","name":"mdb-1","cpu":2,"memory_gb":4,"storage_gb":50,"price_per_hour":0.01},
 "location":{"location_name":"bcn-1"},"backup_retention_days":7,"billing_type":"hourly","protected":false,"updated_at":"2026-12-10T10:00:00",
-"allowed_cidrs":["203.0.113.0/24"],
-"nodes":[{"ordinal":0,"status":"active","version":"25.8.1","up":true},{"ordinal":1,"status":"active","version":"25.8.1","up":true},{"ordinal":2,"status":"active","version":"25.8.1","up":true}],
-"health":{"up":true,"role":null,"version":"25.8.1","connections":12,"max_connections":null,"latency_ms":3,"error_kind":"","nodes_total":null,"nodes_up":null},
-"metrics_available":true}`
-	out, _, err := cmdtest.Run(t, NewCmd(), ok(200, body), "show", "md-1")
+"allowed_cidrs":["203.0.113.0/24"]}`
+	// The nodes and the health come from GraphQL (ManagedDatabase), not from the REST detail.
+	state := `{"data":{"managedDatabase":{"engineVersion":"25.8.1","metricsAvailable":true,
+"health":{"polledAt":1,"up":true,"role":null,"version":"25.8.1","uptimeS":10,"connections":12,"maxConnections":null,"threadsRunning":0,"dataBytes":null,"latencyMs":3,"errorKind":"","nodesTotal":null,"nodesUp":null,"details":null},
+"nodes":[{"ordinal":0,"status":"active","version":"25.8.1","role":null,"up":true,"replicationState":null,"lagSeconds":null,"lagBytes":null,"polledAt":null},
+{"ordinal":1,"status":"active","version":"25.8.1","role":null,"up":true,"replicationState":null,"lagSeconds":null,"lagBytes":null,"polledAt":null},
+{"ordinal":2,"status":"active","version":"25.8.1","role":null,"up":true,"replicationState":null,"lagSeconds":null,"lagBytes":null,"polledAt":null}]}}}`
+	out, _, err := cmdtest.RunR(t, NewCmd(), answers(body, state), "show", "md-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,9 +124,11 @@ func TestShowClickHouseService(t *testing.T) {
 
 func TestShowOpenToAnyAddressAndDown(t *testing.T) {
 	body := `{"uuid":"md-1","project_id":1,"name":"k","engine":"kafka","version":"4.0","topology":"cluster","replicas":1,"status":"active",
-"plan":{"name":"p"},"location":{"location_name":"bcn-1"},"allowed_cidrs":null,
-"health":{"up":false,"error_kind":"tcp","latency_ms":0,"nodes_total":"n/a","nodes_up":null},"metrics_available":true}`
-	out, _, err := cmdtest.Run(t, NewCmd(), ok(200, body), "show", "md-1")
+"plan":{"name":"p"},"location":{"location_name":"bcn-1"},"allowed_cidrs":null}`
+	state := `{"data":{"managedDatabase":{"engineVersion":null,"metricsAvailable":true,
+"health":{"polledAt":1,"up":false,"role":null,"version":null,"uptimeS":0,"connections":null,"maxConnections":null,"threadsRunning":0,"dataBytes":null,"latencyMs":0,"errorKind":"tcp","nodesTotal":null,"nodesUp":null,"details":null},
+"nodes":[]}}}`
+	out, _, err := cmdtest.RunR(t, NewCmd(), answers(body, state), "show", "md-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,9 +140,9 @@ func TestShowOpenToAnyAddressAndDown(t *testing.T) {
 func TestShowRestoreReport(t *testing.T) {
 	body := `{"uuid":"md-1","project_id":1,"name":"k","engine":"kafka","version":"4.0","topology":"cluster","replicas":1,"status":"active",
 "plan":{"name":"p"},"location":{"location_name":"bcn-1"},
-"restore_report":{"summary":"2 topics restored","topics":[{"name":"orders","records":10,"retention_ms_final":2592000000,"retention_extended":true,"gaps":[{"partition":0,"from_offset":1,"to_offset":2}]}],"warnings":["orders has a gap"]},
-"metrics_available":true}`
-	out, _, err := cmdtest.Run(t, NewCmd(), ok(200, body), "show", "md-1")
+"restore_report":{"summary":"2 topics restored","topics":[{"name":"orders","records":10,"retention_ms_final":2592000000,"retention_extended":true,"gaps":[{"partition":0,"from_offset":1,"to_offset":2}]}],"warnings":["orders has a gap"]}}`
+	state := `{"data":{"managedDatabase":{"engineVersion":null,"metricsAvailable":true,"health":null,"nodes":[]}}}`
+	out, _, err := cmdtest.RunR(t, NewCmd(), answers(body, state), "show", "md-1")
 	if err != nil {
 		t.Fatal(err)
 	}
