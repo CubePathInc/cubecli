@@ -29,7 +29,8 @@ second is pure).
 There is no fallback to the REST route: if the GraphQL read fails, the command fails with the error of the server
 (`extensions.code` and `reason`, see `graphql-transport.md`). `managed-database show` still reads the inventory (name, plan,
 endpoint, backups) from `GET /managed-databases/{uuid}` and puts the four blocks of the metrics store, read from GraphQL, over
-the REST body (same keys, same place; `--json` prints the merge). The protected IPs of DDoS capture and the rules of a zone are
+the REST body (same keys, same place; `--json` prints the merge). If that GraphQL read fails, `show` keeps the four blocks
+of the REST body as they came and prints a warning on stderr: the inventory never depends on GraphQL. The protected IPs of DDoS capture and the rules of a zone are
 configuration, not analytics, and stay on REST.
 
 ## What the output keeps and what it loses

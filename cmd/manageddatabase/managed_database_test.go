@@ -113,14 +113,52 @@ func TestShowNewResponse(t *testing.T) {
 	if err != nil || !strings.Contains(out, "unavailable (metrics database unreachable)") {
 		t.Fatalf("err %v out %s", err, out)
 	}
-	// An instance GraphQL does not know is the 404 of the REST route; there is no fallback to the blocks of the REST body.
-	_, _, err = cmdtest.RunR(t, NewCmd(), answers(body, `{"data":{"managedDatabase":null}}`), "show", "md-1")
-	if err == nil || !strings.Contains(err.Error(), "not found") {
-		t.Fatalf("err %v", err)
+	// A REST detail that is not there is still the error of the command, without a GraphQL request.
+	_, reqs, err = cmdtest.RunR(t, NewCmd(), func(r cmdtest.Request) (int, string) { return 404, `{"detail":"Managed database not found"}` }, "show", "md-1")
+	if err == nil || len(reqs) != 1 || reqs[0].Path != "/managed-databases/md-1" {
+		t.Fatalf("err %v requests %+v", err, reqs)
 	}
-	_, _, err = cmdtest.RunR(t, NewCmd(), answers(body, `{"data":null,"errors":[{"message":"nope","extensions":{"code":"NOT_FOUND"}}]}`), "show", "md-1")
-	if err == nil {
-		t.Fatal("a GraphQL error must fail the command")
+}
+
+// When the GraphQL read of the four blocks fails (unknown to GraphQL, an error, a 429, a 5xx), show still prints the
+// inventory and keeps the blocks of the REST detail as they came.
+func TestShowKeepsTheRESTBlocksWhenGraphQLFails(t *testing.T) {
+	rest := `{"uuid":"md-1","name":"app-db","engine":"postgresql","version":"17","replicas":1,"status":"active","engine_version":"17.6","health":{"up":true},"nodes":[],"metrics_available":true,"protected":false}`
+	for name, respond := range map[string]func() (int, string){
+		"null": func() (int, string) { return 200, `{"data":{"managedDatabase":null}}` },
+		"not found": func() (int, string) {
+			return 200, `{"data":null,"errors":[{"message":"nope","extensions":{"code":"NOT_FOUND"}}]}`
+		},
+		"forbidden": func() (int, string) {
+			return 200, `{"data":null,"errors":[{"message":"no","extensions":{"code":"FORBIDDEN"}}]}`
+		},
+		"429": func() (int, string) {
+			return 429, `{"errors":[{"message":"slow down","extensions":{"code":"RATE_LIMITED"}}]}`
+		},
+		"502": func() (int, string) { return 502, `bad gateway` },
+	} {
+		t.Run(name, func(t *testing.T) {
+			out, reqs, err := cmdtest.RunR(t, NewCmd(), func(r cmdtest.Request) (int, string) {
+				if r.Path == "/graphql" {
+					return respond()
+				}
+				return 200, rest
+			}, "show", "md-1", "--json")
+			if err != nil {
+				t.Fatalf("err %v", err)
+			}
+			if len(reqs) < 2 || reqs[0].Path != "/managed-databases/md-1" || cmdtest.Last(reqs).Path != "/graphql" {
+				t.Fatalf("requests %+v", reqs)
+			}
+			var got, want map[string]any
+			if err := json.Unmarshal([]byte(out), &got); err != nil {
+				t.Fatalf("stdout is not the JSON detail: %v\n%s", err, out)
+			}
+			_ = json.Unmarshal([]byte(rest), &want)
+			if !restfix.EqualValues(got, want) {
+				t.Errorf("got %v want the REST detail %v", got, want)
+			}
+		})
 	}
 }
 

@@ -349,16 +349,24 @@ func showCmd() *cobra.Command {
 			s := output.NewSpinner("Fetching managed database...")
 			s.Start()
 			resp, err := client.Get("/managed-databases/" + args[0])
+			var stateErr error
 			if err == nil {
-				// engine_version, health, metrics_available and nodes come from the metrics store: GraphQL.
+				// engine_version, health, metrics_available and nodes come from the metrics store: GraphQL. When that
+				// read fails the REST detail keeps the four blocks it still carries and stderr says so: a GraphQL
+				// outage, a 429 or a scope the token lacks must not hide the inventory.
 				var state json.RawMessage
-				if state, err = gqlread.ManagedDatabaseState(cmd.Context(), client, args[0]); err == nil {
+				if state, stateErr = gqlread.ManagedDatabaseState(cmd.Context(), client, args[0]); stateErr == nil {
 					resp, err = gqlread.MergeDetail(resp, state)
+				} else if ctx := cmd.Context(); ctx != nil && ctx.Err() != nil {
+					err = stateErr
 				}
 			}
 			s.Stop()
 			if err != nil {
 				return err
+			}
+			if stateErr != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Warning: health and nodes not read from the GraphQL API (%v); showing those of the REST detail\n", stateErr)
 			}
 
 			if cmdutil.IsJSON(cmd) {
