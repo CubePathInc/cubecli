@@ -8,10 +8,10 @@
         "series": [
           {
             "name": "cpu",
-            "unit": "PERCENT",
+            "unit": "RATIO",
             "points": [
-              {"ts": 1796116800, "value": 12.5},
-              {"ts": 1796117100, "value": 14.0}
+              {"ts": 1796116800, "value": 0.125},
+              {"ts": 1796117100, "value": 0.14}
             ]
           },
           {

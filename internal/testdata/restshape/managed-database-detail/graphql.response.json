@@ -1,7 +1,7 @@
 {
   "data": {
     "managedDatabase": {
-      "engineVersion": "17.5",
+      "engineVersion": "17.4",
       "metricsAvailable": true,
       "health": {
         "polledAt": 1796117390, "up": true, "role": "primary", "version": "17.5", "uptimeS": 86400,
@@ -19,7 +19,7 @@
       "nodes": [
         {"ordinal": 0, "status": "active", "version": "17.5", "role": "primary", "up": true, "replicationState": null, "lagSeconds": null, "lagBytes": null, "polledAt": 1796117390},
         {"ordinal": 1, "status": "active", "version": "17.5", "role": "replica", "up": true, "replicationState": "lagging", "lagSeconds": 12.5, "lagBytes": 4096, "polledAt": 1796117390},
-        {"ordinal": 2, "status": "active", "version": "17.4", "role": null, "up": false, "replicationState": null, "lagSeconds": null, "lagBytes": null, "polledAt": null}
+        {"ordinal": 2, "status": "active", "version": "17.4", "role": null, "up": null, "replicationState": null, "lagSeconds": null, "lagBytes": null, "polledAt": null}
       ]
     }
   }

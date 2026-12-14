@@ -1,5 +1,5 @@
 {
-  "engine_version": "17.5",
+  "engine_version": "17.4",
   "health": {
     "polled_at": 1796117390,
     "up": true,
@@ -28,6 +28,6 @@
   "nodes": [
     {"ordinal": 0, "status": "active", "version": "17.5", "role": "primary", "up": true, "replication_state": null, "lag_seconds": null, "lag_bytes": null, "polled_at": 1796117390},
     {"ordinal": 1, "status": "active", "version": "17.5", "role": "replica", "up": true, "replication_state": "lagging", "lag_seconds": 12.5, "lag_bytes": 4096, "polled_at": 1796117390},
-    {"ordinal": 2, "status": "active", "version": "17.4", "role": null, "up": false, "replication_state": null, "lag_seconds": null, "lag_bytes": null, "polled_at": null}
+    {"ordinal": 2, "status": "active", "version": "17.4", "role": null, "up": null, "replication_state": null, "lag_seconds": null, "lag_bytes": null, "polled_at": null}
   ]
 }

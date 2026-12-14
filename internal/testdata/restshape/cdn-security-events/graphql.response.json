@@ -19,7 +19,8 @@
           "pop": "BCN",
           "ja4": "t13d1516h2_8daaf6152771_e5627efa2ab1",
           "wouldRule": "",
-          "wouldReason": ""
+          "wouldReason": "",
+          "botScore": 12
         },
         {
           "timestampMs": 1796118001120,
@@ -38,7 +39,8 @@
           "pop": "AMS",
           "ja4": "",
           "wouldRule": "",
-          "wouldReason": ""
+          "wouldReason": "",
+          "botScore": null
         }
       ],
       "nextCursor": {
