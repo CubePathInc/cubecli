@@ -92,7 +92,7 @@ of "cubecli baremetal list" (8-4-4-4-12 hex). Server numbers are not accepted.`,
 			s.Start()
 			resp, err := client.PostWithHeaders(fmt.Sprintf("/baremetal/deploy/%d", projectID), body, headers)
 			s.Stop()
-			if generatedKey && !cmdutil.IsJSON(cmd) {
+			if generatedKey {
 				fmt.Fprintf(os.Stderr, "Idempotency-Key: %s (pass it with --idempotency-key to retry this order safely)\n", idemKey)
 			}
 			if err != nil {
