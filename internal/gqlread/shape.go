@@ -17,7 +17,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"strconv"
 	"time"
 )
 
@@ -70,8 +69,6 @@ func decode(data json.RawMessage, out any) error {
 
 // row is one decoded object of a list.
 type row map[string]any
-
-func (r row) get(k string) any { return r[k] }
 
 // num returns the number under k as json.Number (0 when absent or null).
 func (r row) num(k string) json.Number {
@@ -168,8 +165,6 @@ func isoPy(t time.Time) string {
 
 // round2 is round(x, 2).
 func round2(x float64) float64 { return math.Round(x*100) / 100 }
-
-func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 // nilIfEmpty is the null REST gave where GraphQL has "".
 func nilIfEmpty(s string) any {

@@ -433,29 +433,6 @@ func TestExportErrorsAreDecorated(t *testing.T) {
 	}
 }
 
-func errorsAs[T any](err error, target *T) bool {
-	for err != nil {
-		if t, ok := err.(T); ok {
-			*target = t
-			return true
-		}
-		switch u := err.(type) {
-		case interface{ Unwrap() error }:
-			err = u.Unwrap()
-		case interface{ Unwrap() []error }:
-			for _, e := range u.Unwrap() {
-				if errors.As(e, target) {
-					return true
-				}
-			}
-			return false
-		default:
-			return false
-		}
-	}
-	return false
-}
-
 func TestExportNDJSONStaysValidWithHostileText(t *testing.T) {
 	line1, _ := json.Marshal(map[string]any{"path": "/a\u202eb\u0085c\x7fd\u009be\u200b", "n": 1})
 	line2, _ := json.Marshal(map[string]any{"ua": "x\u2060\ufeffy", "n": 2})

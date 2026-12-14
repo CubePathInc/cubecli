@@ -148,7 +148,7 @@ func TestQueryHTTPErrorWithGraphQLBodyIsGQLError(t *testing.T) {
 	}
 }
 
-type refreshing struct{ tokens []string }
+type refreshing struct{}
 
 func (r *refreshing) Token() (string, error)         { return "old", nil }
 func (r *refreshing) Refresh(string) (string, error) { return "new", nil }
