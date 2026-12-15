@@ -114,3 +114,18 @@ func TestSummaryKeepsTheNullChanges(t *testing.T) {
 		})
 	}
 }
+
+// REST rounded the rates with Python's round(x, 2), which sends an exact tie to the even digit: 1 HIT in 32 is
+// 3.125 %, REST (and cubecli 2.11.1, which read it) gave 3.12, not 3.13. 5 bytes in 32 is 15.625 %: 15.62.
+func TestCacheRatesRoundTiesToEvenAsREST(t *testing.T) {
+	data := `{"cdnCache":[
+		{"ts":1795625460,"cacheStatus":"HIT","requests":1,"bytes":5},
+		{"ts":1795625460,"cacheStatus":"MISS","requests":31,"bytes":27}]}`
+	rest := `{"hits":1,"misses":31,"hit_rate":3.12,"hit_bytes":5,"miss_bytes":27,"byte_hit_rate":15.62,"data":[
+		{"timestamp":"2026-11-25 16:51:00","hits":1,"misses":31,"hit_bytes":5,"miss_bytes":27}]}`
+	got, err := ShapeCache(json.RawMessage(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameBody(t, got, rest)
+}

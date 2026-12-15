@@ -52,3 +52,24 @@ func TestCaptureKeepsOnlyTheExactWindow(t *testing.T) {
 		t.Fatalf("kept %d packets, want the 3 inside the window", len(got.Logs))
 	}
 }
+
+// The per-second rates are Python's round(x, 2) of REST (merge_traffic_buckets). Over 1 hour buckets 450 packets are
+// 0.125 per second, an exact tie that REST sends to the even digit (0.12), and 54 packets are 0.015, a float a bit
+// under 0.015 that REST gives as 0.01 (both were 0.13 and 0.02 here). The other rates come out the same either way.
+// The REST body is what merge_traffic_buckets of cubepath-api returns for these rows.
+func TestStatsRatesRoundAsREST(t *testing.T) {
+	data := `{"ddosTrafficStats":{"intervalSeconds":3600,
+		"scrubber":[{"ts":1796115600,"passCount":54,"dropCount":450,"passBytes":40500,"dropBytes":337500}],
+		"edge":[{"ts":1796115600,"totalCount":504,"totalBytes":378000}],
+		"buckets":[{"ts":1796115600,"passCount":54,"droppedCount":450,"totalCount":504,"passBytes":40500,"droppedBytes":337500,"totalBytes":378000}]}}`
+	rest := `{"start_time":"2026-12-01T09:00:00+00:00","end_time":"2026-12-01T10:00:00+00:00","interval":"1h",
+		"total_pass":54,"total_drop":450,"total_packets":504,"dropped_packets":450,"edge_available":true,"buckets":[
+		{"timestamp":"2026-12-01T09:00:00+00:00","pass_count":54,"drop_count":450,"pass_bytes":40500,"drop_bytes":337500,
+		"pass_pps":0.01,"drop_pps":0.12,"pass_bps":90.0,"drop_bps":750.0,"total_count":504,"total_bytes":378000,
+		"total_pps":0.14,"total_bps":840.0,"dropped_count":450,"dropped_bytes":337500,"dropped_pps":0.12,"dropped_bps":750.0}]}`
+	got, err := ShapeStats(json.RawMessage(data), time.Unix(1796115600, 0), time.Unix(1796119200, 0), "1h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameBody(t, got, rest)
+}

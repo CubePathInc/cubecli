@@ -16,7 +16,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"math"
+	"strconv"
 	"time"
 )
 
@@ -163,8 +163,14 @@ func isoPy(t time.Time) string {
 	return t.Format("2006-01-02T15:04:05.000000") + "+00:00"
 }
 
-// round2 is round(x, 2).
-func round2(x float64) float64 { return math.Round(x*100) / 100 }
+// round2 is Python's round(x, 2), what the REST routes did: the exact value of x rounded to 2 decimals, an exact
+// tie to the even digit (3.125 is 3.12). math.Round(x*100)/100 is not that: it sends a tie away from zero, and x*100
+// is rounded once more (0.015*100 is 1.5 though the float 0.015 is under it, so it gave 0.02 where REST gave 0.01).
+// FormatFloat rounds the exact decimal value of x half to even, and ParseFloat takes the nearest float, as Python.
+func round2(x float64) float64 {
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(x, 'f', 2, 64), 64)
+	return r
+}
 
 // nilIfEmpty is the null REST gave where GraphQL has "".
 func nilIfEmpty(s string) any {
