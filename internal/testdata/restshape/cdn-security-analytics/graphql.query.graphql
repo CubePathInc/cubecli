@@ -1,5 +1,5 @@
 query CdnSecurityAnalytics($zoneUuid: ID!, $minutes: Int!, $by: CdnSecurityTopBy!, $limit: Int!) {
   cdnSecurityTop(zoneUuid: $zoneUuid, minutes: $minutes, by: $by, limit: $limit) {
-    key label events blocked challenged monitored rateLimited
+    key label displayLabel events blocked challenged monitored rateLimited
   }
 }

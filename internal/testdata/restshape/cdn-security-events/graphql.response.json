@@ -20,7 +20,13 @@
           "ja4": "t13d1516h2_8daaf6152771_e5627efa2ab1",
           "wouldRule": "",
           "wouldReason": "",
-          "botScore": 12
+          "botScore": 12,
+          "resolvedRule": {
+            "kind": "unknown",
+            "uuid": null,
+            "name": null,
+            "type": null
+          }
         },
         {
           "timestampMs": 1796118001120,
@@ -40,7 +46,13 @@
           "ja4": "",
           "wouldRule": "",
           "wouldReason": "",
-          "botScore": null
+          "botScore": null,
+          "resolvedRule": {
+            "kind": "unknown",
+            "uuid": null,
+            "name": null,
+            "type": null
+          }
         }
       ],
       "nextCursor": {

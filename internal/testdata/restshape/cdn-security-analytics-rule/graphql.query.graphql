@@ -1,0 +1,5 @@
+query CdnSecurityAnalyticsByRule($zoneUuid: ID!, $minutes: Int!, $by: CdnSecurityTopBy!, $limit: Int!) {
+  cdnSecurityTop(zoneUuid: $zoneUuid, minutes: $minutes, by: $by, limit: $limit) {
+    key label displayLabel resolvedRule { kind uuid name type } events blocked challenged monitored rateLimited
+  }
+}

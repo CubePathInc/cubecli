@@ -4,6 +4,7 @@
       {
         "key": "blocked_ip",
         "label": "blocked_ip",
+        "displayLabel": "blocked_ip",
         "events": 5400,
         "blocked": 5400,
         "challenged": 0,
@@ -13,6 +14,7 @@
       {
         "key": "rate_limit",
         "label": "rate_limit",
+        "displayLabel": "rate_limit",
         "events": 11000,
         "blocked": 0,
         "challenged": 0,
@@ -22,6 +24,7 @@
       {
         "key": "js_challenge",
         "label": "js_challenge",
+        "displayLabel": "js_challenge",
         "events": 2600,
         "blocked": 0,
         "challenged": 2600,

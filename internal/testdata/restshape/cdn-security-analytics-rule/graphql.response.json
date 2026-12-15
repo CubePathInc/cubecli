@@ -1,0 +1,102 @@
+{
+  "data": {
+    "cdnSecurityTop": [
+      {
+        "key": "attack_live",
+        "label": "attack_live",
+        "displayLabel": "Under attack",
+        "resolvedRule": {
+          "kind": "system",
+          "uuid": null,
+          "name": "Under attack",
+          "type": null
+        },
+        "events": 9000,
+        "blocked": 0,
+        "challenged": 900,
+        "monitored": 0,
+        "rateLimited": 8100
+      },
+      {
+        "key": "r3c2d1e0f_blk",
+        "label": "r3c2d1e0f_blk",
+        "displayLabel": "Block scanners",
+        "resolvedRule": {
+          "kind": "customer",
+          "uuid": "3c2d1e0f-7a8b-4c9d-8e1f-2a3b4c5d6e7f",
+          "name": "Block scanners",
+          "type": "firewall_ua"
+        },
+        "events": 5400,
+        "blocked": 5400,
+        "challenged": 0,
+        "monitored": 0,
+        "rateLimited": 0
+      },
+      {
+        "key": "bf_js",
+        "label": "bf_js",
+        "displayLabel": "Bot protection: browser signals",
+        "resolvedRule": {
+          "kind": "system",
+          "uuid": null,
+          "name": "Bot protection: browser signals",
+          "type": null
+        },
+        "events": 2600,
+        "blocked": 40,
+        "challenged": 0,
+        "monitored": 2560,
+        "rateLimited": 0
+      },
+      {
+        "key": "allow_methods",
+        "label": "allow_methods",
+        "displayLabel": "allow_methods",
+        "resolvedRule": {
+          "kind": "system",
+          "uuid": null,
+          "name": null,
+          "type": null
+        },
+        "events": 310,
+        "blocked": 310,
+        "challenged": 0,
+        "monitored": 0,
+        "rateLimited": 0
+      },
+      {
+        "key": "waf",
+        "label": "waf",
+        "displayLabel": "waf",
+        "resolvedRule": {
+          "kind": "system",
+          "uuid": null,
+          "name": null,
+          "type": null
+        },
+        "events": 190,
+        "blocked": 190,
+        "challenged": 0,
+        "monitored": 0,
+        "rateLimited": 0
+      },
+      {
+        "key": "r0b0c0d0e_blk",
+        "label": "r0b0c0d0e_blk",
+        "displayLabel": "r0b0c0d0e_blk",
+        "resolvedRule": {
+          "kind": "unknown",
+          "uuid": null,
+          "name": null,
+          "type": null
+        },
+        "events": 12,
+        "blocked": 12,
+        "challenged": 0,
+        "monitored": 0,
+        "rateLimited": 0
+      }
+    ]
+  }
+}

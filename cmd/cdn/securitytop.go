@@ -46,16 +46,7 @@ user_agent or ja4 needs the permission to see visitor data.`,
 			client := cmdutil.GetClient(cmd)
 			s := output.NewSpinner("Fetching security analytics...")
 			s.Start()
-			var rules *gqlread.Rules
-			var err error
-			if by == "rule" {
-				// The label of a rule is its name, which only the zone's rules know.
-				rules, err = gqlread.LoadRules(client, args[0])
-			}
-			var resp json.RawMessage
-			if err == nil {
-				resp, err = gqlread.SecurityTop(cmd.Context(), client, args[0], minutes, by, limit, rules)
-			}
+			resp, err := gqlread.SecurityTop(cmd.Context(), client, args[0], minutes, by, limit)
 			s.Stop()
 			if err != nil {
 				return err

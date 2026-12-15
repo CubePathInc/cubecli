@@ -62,6 +62,7 @@ derived that has no GraphQL field is in the note of the route.
 | `GET /cdn/zones/{zone}/metrics/waf` | `cdnWafSummary`, `cdnWafRules`, `cdnWafPaths`, `cdnWafCountries` | `cdn-metrics-waf/` | cubecli, skills, dashboard |
 | `GET /cdn/zones/{zone}/metrics/waf/events` | `cdnWafEvents` | `cdn-metrics-waf-events/` | cubecli, skills |
 | `GET /cdn/zones/{zone}/security-analytics` | `cdnSecurityTop` | `cdn-security-analytics/` | cubecli, go-sdk, node-sdk, php-sdk, python-sdk, dashboard |
+| `GET /cdn/zones/{zone}/security-analytics` | `cdnSecurityTop` | `cdn-security-analytics-rule/` | cubecli, go-sdk, node-sdk, php-sdk, python-sdk, dashboard |
 | `GET /cdn/zones/{zone}/security-events` | `cdnSecurityEvents` | `cdn-security-events/` | cubecli, dashboard |
 | `GET /cdn/zones/{zone}/security-analytics/timeline` | `cdnSecurityTimeline` | `cdn-security-timeline/` | cubecli, go-sdk, node-sdk, php-sdk, python-sdk, dashboard |
 | `POST /ddos-mitigation/traffic-capture` | `ddosTrafficCapture` | `ddos-traffic-capture/` | cubecli, go-sdk, node-sdk, php-sdk, python-sdk, ansible, dashboard |
@@ -95,6 +96,14 @@ scripts/sync-restshape.sh --repos-root DIR --private-root DIR --apply
 
 Regenerate nothing by hand: a fixture is edited in this directory and synced again. The test
 `go test ./internal/restshape/` checks them.
+
+A sync that changes a query or adds a route breaks the contract tests of the clients until each one follows: they compare
+their query with `graphql.query.graphql` byte for byte and pin the routes (node-sdk counts them in
+`src/restshape_contract.test.ts`, cubecli wants a contract case for every route id in `internal/gqlread/contract_test.go`).
+The sync of 2026-12-15 (`resolvedRule` and `displayLabel`) changes the queries of `cdn-security-events` and
+`cdn-security-analytics` and adds `cdn-security-analytics-rule`: sync it together with the change of each client, and the
+dashboard vendors `schema/schema.graphql` again. Release those clients only once this image serves `/graphql`: before
+that, a query that asks for `resolvedRule` or `displayLabel` fails validation (`data: null`, `GRAPHQL_VALIDATION_FAILED`).
 
 ## What the client translates
 
@@ -176,11 +185,15 @@ timestamp (RFC 3339 with ms) is timestampMs (Unix ms). The REST envelope has vis
 
 ### `cdn-security-analytics`
 
-by is lower case in REST and the enum CdnSecurityTopBy in GraphQL. domain, period_minutes, retention_days and visitor_data_visible have no GraphQL field. REST resolves label to the rule name for by=rule (not here).
+by is lower case in REST and the enum CdnSecurityTopBy in GraphQL. domain, period_minutes, retention_days and visitor_data_visible have no GraphQL field. The REST label is displayLabel (since 2026-12-15): by=reason the readable name of rep_firehol, bot_js_score, bot_ja4_mismatch and bot_no_score (REASON_LABELS), by=rule the name of the rule (fixture cdn-security-analytics-rule), label for the rest. label stays what it was: the key, the organization for asn. No reason of this fixture has a readable name, so displayLabel is label here.
+
+### `cdn-security-analytics-rule`
+
+by=rule. The REST label is displayLabel: the name of the rule the key stands for, resolved by the service against the rules of the zone (cdn_rules, the WAF rules included) and the managed protections (MANAGED_RULES), and the key when it has no name (allow_methods, waf, a rule deleted since). label is the key as the edge wrote it. resolvedRule (kind, uuid, name, type) is the rule of the key, resolved as the events resolve theirs with no reason (waf, which the edge writes only for the managed WAF, is system like its events); REST has only the label. The rule of the zone behind this fixture is 3c2d1e0f-7a8b-4c9d-8e1f-2a3b4c5d6e7f, Block scanners (firewall_ua); r0b0c0d0e names a rule deleted since. domain, period_minutes, retention_days and visitor_data_visible have no GraphQL field.
 
 ### `cdn-security-events`
 
-REST action, rule_kind, rule_uuid, rule_name, rule_type are resolved by cubepath-api from the reason and the rule matcher (action_for_reason, RuleResolver): GraphQL returns blockReason and rule (raw matcher) and the client resolves them. In these fixtures both events have an empty rule and a reason that is not a system one, so RuleResolver.resolve gives rule_kind unknown (system is only for waf, the managed rules and empty_ua without a rule). REST bot_score (1 to 99, null when the request had no browser signals) is botScore, an additive field of CdnSecurityEvent since 2026-12-12: the same number, null for the same requests, and like the REST field it is not visitor data (cdn:read is enough). next_cursor (opaque string) is nextCursor (timestampMs, requestId) passed as `after`. retention_days has no GraphQL field. REST ja4 null is '' in GraphQL for a row with no fingerprint. The cursor of this fixture is the base64url of {t,i} the REST route builds.
+REST rule_kind, rule_uuid, rule_name and rule_type are resolvedRule.kind, uuid, name and type (since 2026-12-15): the service resolves the rule against the rules of the zone (cdn_rules, the WAF rules included) and the managed protections as the route did (RuleResolver), the would rule for a monitored event, and null is null. REST action and reason are derived by the client from blockReason and wouldReason (action_for_reason: monitored when blockReason is empty and wouldReason is not, and then reason is wouldReason, otherwise blockReason); rule and wouldRule are the matchers the edge wrote. In these fixtures both events have an empty rule and a reason that is not a system one, so resolvedRule is kind unknown (system is only for waf, the managed rules and empty_ua without a rule). REST bot_score (1 to 99, null when the request had no browser signals) is botScore, an additive field of CdnSecurityEvent since 2026-12-12: the same number, null for the same requests, and like the REST field it is not visitor data (cdn:read is enough). next_cursor (opaque string) is nextCursor (timestampMs, requestId) passed as `after`. retention_days has no GraphQL field. REST ja4 null is '' in GraphQL for a row with no fingerprint. The cursor of this fixture is the base64url of {t,i} the REST route builds.
 
 ### `cdn-security-timeline`
 

@@ -2,6 +2,7 @@ package gqlread
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -154,6 +155,35 @@ func assertQuery(t *testing.T, id, got string) {
 	}
 }
 
+// selection is the selection set of the root field of a query, normalized: what the answer carries, whatever the
+// name of the operation and the variables it declares.
+func selection(t *testing.T, query, field string) string {
+	t.Helper()
+	q := normalize(query)
+	i := strings.Index(q, field+"(")
+	if i < 0 {
+		t.Fatalf("no field %s in %s", field, q)
+	}
+	j := strings.Index(q[i:], ") {")
+	if j < 0 {
+		t.Fatalf("no selection after %s in %s", field, q)
+	}
+	return q[i+j+2:]
+}
+
+// assertSelection checks that the query of the command selects what the fixture's query selects, for a command whose
+// query declares more variables than the recorded one.
+func assertSelection(t *testing.T, id, field, got string) {
+	t.Helper()
+	want, err := os.ReadFile(filepath.Join(fixtures, id, "graphql.query.graphql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g, w := selection(t, got, field), selection(t, string(want), field); g != w {
+		t.Errorf("%s: selection differs from the fixture\n got  %s\n want %s", id, g, w)
+	}
+}
+
 // assertBody compares the shaped body with the REST body without the omitted keys, and after tweak.
 func assertBody(t *testing.T, id string, got json.RawMessage, omit []string, tweak func(rest map[string]any)) {
 	t.Helper()
@@ -301,22 +331,18 @@ func TestContractSecurity(t *testing.T) {
 		id := "cdn-security-events"
 		r := readRequest(t, id)
 		zone := r.uuid(t)
-		vars, err := EventsVars(EventsParams{Zone: zone, Minutes: r.intq("minutes"), Limit: r.intq("limit")}, NewRules(nil))
+		vars, err := EventsVars(EventsParams{Zone: zone, Minutes: r.intq("minutes"), Limit: r.intq("limit")}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
+		// The command's query also declares $after and $filter; what it selects is the fixture's selection.
+		assertSelection(t, id, "cdnSecurityEvents", queryEvents)
 		assertVars(t, id, vars)
-		got, err := ShapeEvents(fixtureData(t, id), NewRules(nil))
+		got, err := ShapeEvents(fixtureData(t, id))
 		if err != nil {
 			t.Fatal(err)
 		}
-		assertBody(t, id, got, nil, func(rest map[string]any) {
-			// The fixture calls an event with no rule name "system"; the handler (RuleResolver.resolve) answers
-			// "unknown" for an empty `rule` unless the reason is waf or empty_ua, and so does the client.
-			for _, e := range rest["events"].([]any) {
-				e.(map[string]any)["rule_kind"] = "unknown"
-			}
-		})
+		assertBody(t, id, got, nil, nil)
 	})
 	t.Run("top", func(t *testing.T) {
 		id := "cdn-security-analytics"
@@ -326,7 +352,40 @@ func TestContractSecurity(t *testing.T) {
 		vars["by"], vars["limit"] = securityTopByEnum[r.strq("by")], r.intq("limit")
 		assertQuery(t, id, querySecurityTop)
 		assertVars(t, id, vars)
-		got, err := ShapeSecurityTop(fixtureData(t, id), zone, minutes, r.strq("by"), NewRules(nil))
+		got, err := ShapeSecurityTop(fixtureData(t, id), zone, minutes, r.strq("by"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertBody(t, id, got, []string{"domain", "visitor_data_visible"}, nil)
+	})
+	t.Run("top by rule", func(t *testing.T) {
+		id := "cdn-security-analytics-rule"
+		r := readRequest(t, id)
+		zone, minutes := r.uuid(t), r.intq("minutes")
+		vars := zoneVars(zone, minutes)
+		vars["by"], vars["limit"] = securityTopByEnum[r.strq("by")], r.intq("limit")
+		assertVars(t, id, vars)
+		// The fixture's query also asks for resolvedRule, which the REST body has no key for: the command sends the
+		// query of every dimension, the same selection without it, and gets the same rows without it.
+		const resolvedRule = "resolvedRule { kind uuid name type } "
+		want, err := os.ReadFile(filepath.Join(fixtures, id, "graphql.query.graphql"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if g, w := selection(t, querySecurityTop, "cdnSecurityTop"), strings.Replace(selection(t, string(want), "cdnSecurityTop"), resolvedRule, "", 1); g != w {
+			t.Errorf("%s: selection without resolvedRule differs\n got  %s\n want %s", id, g, w)
+		}
+		var top struct {
+			Rows []map[string]any `json:"cdnSecurityTop"`
+		}
+		if err := json.Unmarshal(fixtureData(t, id), &top); err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range top.Rows {
+			delete(row, "resolvedRule")
+		}
+		data, _ := json.Marshal(map[string]any{"cdnSecurityTop": top.Rows})
+		got, err := ShapeSecurityTop(data, zone, minutes, r.strq("by"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -522,7 +581,7 @@ func TestEveryRouteOfCubecliHasACase(t *testing.T) {
 		"cdn-metrics-cache": "", "cdn-metrics-status-codes": "", "cdn-metrics-top-urls": "", "cdn-metrics-top-countries": "",
 		"cdn-metrics-top-asn": "", "cdn-metrics-top-user-agents": "", "cdn-metrics-blocked": "", "cdn-metrics-pops": "",
 		"cdn-metrics-file-extensions": "", "cdn-metrics-top-ja4": "", "cdn-metrics-waf": "", "cdn-metrics-waf-events": "",
-		"cdn-security-events": "", "cdn-security-analytics": "", "ddos-traffic-capture": "", "ddos-traffic-stats": "",
+		"cdn-security-events": "", "cdn-security-analytics": "", "cdn-security-analytics-rule": "", "ddos-traffic-capture": "", "ddos-traffic-stats": "",
 		"kubernetes-metrics": "", "kubernetes-node-metrics": "", "object-storage-usage": "", "object-storage-event-deliveries": "",
 		"cdn-security-timeline":    "cubecli has no command for the security timeline",
 		"managed-database-metrics": "", "managed-database-detail": "",
@@ -549,45 +608,50 @@ func TestEveryRouteOfCubecliHasACase(t *testing.T) {
 	}
 }
 
-// Vectors of the rule resolver (cubepath-api tests/api/test_cdn_security.py).
-func TestRuleResolver(t *testing.T) {
-	const ruleA = "aaaaaaaa-1111-4222-8333-444444444444"
-	const ruleB = "bbbbbbbb-1111-4222-8333-444444444444"
-	const ruleB2 = "bbbbbbbb-9999-4222-8333-444444444444" // shares the short prefix with ruleB
-	rules := NewRules([]Rule{{ruleA, "Block admin", "deny"}, {ruleB, "Rate", "rate_limit"}, {ruleB2, "Other", "deny"}})
-	cases := []struct {
-		rule, reason, kind, uuid, name string
-	}{
-		{"raaaaaaaa", "blocked_ip", "customer", ruleA, "Block admin"},
-		{"raaaaaaaa_blk", "blocked_ip", "customer", ruleA, "Block admin"},
-		{"r" + strings.ReplaceAll(ruleA, "-", ""), "x", "customer", ruleA, "Block admin"},
-		{"rbbbbbbbb", "x", "unknown", "", ""}, // two rules share the prefix: not a guess
-		{"r" + strings.ReplaceAll(ruleB2, "-", ""), "x", "customer", ruleB2, "Other"},
-		{"rcccccccc", "x", "unknown", "", ""}, // deleted since
-		{"bad_path", "x", "system", "", ""},
-		{"", "empty_ua", "system", "", ""},
-		{"", "waf", "system", "", ""},
-		{"", "blocked_ip", "unknown", "", ""},
-		{"bf_js", "bot_js_score", "system", "", "Bot protection: browser signals"},
-	}
-	for _, c := range cases {
-		got := rules.resolve(c.rule, c.reason)
-		uuid, _ := got.uuid.(string)
-		name, _ := got.name.(string)
-		if got.kind != c.kind || uuid != c.uuid || name != c.name {
-			t.Errorf("resolve(%q, %q) = %s %q %q, want %s %q %q", c.rule, c.reason, got.kind, uuid, name, c.kind, c.uuid, c.name)
-		}
-	}
-	if got := MatcherNames(ruleA); !reflect.DeepEqual(got, []string{"raaaaaaaa", "raaaaaaaa111142228333444444444444", "raaaaaaaa_blk", "raaaaaaaa111142228333444444444444_blk"}) {
+// The four matcher names of a rule and the action of a reason, as matcher_names and action_for_reason of cubepath-api
+// (tests/api/test_cdn_security.py). The rule an event names is resolved by the service (resolvedRule).
+func TestMatcherNamesAndAction(t *testing.T) {
+	const rule = "aaaaaaaa-1111-4222-8333-444444444444"
+	if got := MatcherNames(rule); !reflect.DeepEqual(got, []string{"raaaaaaaa", "raaaaaaaa111142228333444444444444", "raaaaaaaa_blk", "raaaaaaaa111142228333444444444444_blk"}) {
 		t.Errorf("MatcherNames = %v", got)
 	}
-	for reason, want := range map[string]string{"js_challenge": "challenged", "rate_limit": "rate_limited", "connection_limit": "rate_limited", "blocked_ip": "blocked", "": "blocked"} {
+	if got := MatcherNames("AAAAAAAA-1111-4222-8333-444444444444"); got[0] != "raaaaaaaa" {
+		t.Errorf("MatcherNames lower-cases the uuid: %v", got)
+	}
+	for reason, want := range map[string]string{"js_challenge": "challenged", "rate_limit": "rate_limited", "connection_limit": "rate_limited",
+		"bandwidth_limit": "rate_limited", "blocked_ip": "blocked", "": "blocked"} {
 		if got := actionForReason(reason, ""); got != want {
 			t.Errorf("actionForReason(%q) = %s", reason, got)
 		}
 	}
 	if got := actionForReason("", "would_x"); got != "monitored" {
 		t.Errorf("monitored: %s", got)
+	}
+	if got := actionForReason("blocked_ip", "would_x"); got != "blocked" {
+		t.Errorf("a refused request is not monitored: %s", got)
+	}
+}
+
+// A monitored event is told by its would reason; its rule is the resolvedRule the service gives (the would rule).
+func TestShapeEventsMonitored(t *testing.T) {
+	data := json.RawMessage(`{"cdnSecurityEvents":{"events":[{"timestampMs":1795600800000,"clientIp":null,"country":"ES","asn":1,"asnOrg":"x","host":"a.example.com","method":"GET","path":"/","status":200,"userAgent":null,"blockReason":"","rule":"","requestId":"r1","pop":"BCN","ja4":"","wouldRule":"raaaaaaaa","wouldReason":"blocked_ua","botScore":null,"resolvedRule":{"kind":"customer","uuid":"aaaaaaaa-1111-4222-8333-444444444444","name":"","type":"firewall_ua"}}],"nextCursor":null,"visitorDataVisible":false}}`)
+	got, err := ShapeEvents(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page struct {
+		Events []map[string]any `json:"events"`
+	}
+	if err := json.Unmarshal(got, &page); err != nil || len(page.Events) != 1 {
+		t.Fatalf("%s %v", got, err)
+	}
+	e := page.Events[0]
+	want := map[string]any{"action": "monitored", "reason": "blocked_ua", "rule_kind": "customer", "rule_uuid": "aaaaaaaa-1111-4222-8333-444444444444",
+		"rule_name": "", "rule_type": "firewall_ua", "ja4": nil}
+	for k, v := range want {
+		if e[k] != v {
+			t.Errorf("%s = %v, want %v", k, e[k], v)
+		}
 	}
 }
 
@@ -610,7 +674,14 @@ func TestCursorRoundTrip(t *testing.T) {
 
 func TestEventsVarsFilters(t *testing.T) {
 	const rule = "aaaaaaaa-1111-4222-8333-444444444444"
-	rules := NewRules([]Rule{{rule, "Block admin", "deny"}})
+	var checked []string
+	rules := func(ruleUUID string) error {
+		checked = append(checked, ruleUUID)
+		if ruleUUID != rule {
+			return errors.New("Rule not found")
+		}
+		return nil
+	}
 	vars, err := EventsVars(EventsParams{Zone: "z", Minutes: 60, Limit: 50, Reason: "js_challenge", RuleUUID: rule, Country: "es",
 		ASN: 64496, ClientIP: "::ffff:192.0.2.1", PathPrefix: "/admin", Status: 403, RequestID: "req-1"}, rules)
 	if err != nil {
@@ -636,5 +707,21 @@ func TestEventsVarsFilters(t *testing.T) {
 	}
 	if v, _ := EventsVars(EventsParams{Zone: "z", Minutes: 1, Limit: 1}, rules); v["filter"] != nil || v["after"] != nil {
 		t.Errorf("no filter, no cursor: %v", v)
+	}
+	// The rule is checked where the REST route checked it: after the address, before the country and the cursor.
+	checked = nil
+	if _, err := EventsVars(EventsParams{Zone: "z", ClientIP: "not an ip", RuleUUID: "cccccccc-1111-4222-8333-444444444444"}, rules); err == nil ||
+		!strings.Contains(err.Error(), "client IP") || len(checked) != 0 {
+		t.Errorf("a bad address is refused before the rule is looked up: %v %v", err, checked)
+	}
+	if _, err := EventsVars(EventsParams{Zone: "z", Country: "ESP", Cursor: "garbage", RuleUUID: "cccccccc-1111-4222-8333-444444444444"}, rules); err == nil ||
+		err.Error() != "Rule not found" {
+		t.Errorf("the rule is refused before the country and the cursor: %v", err)
+	}
+	// Without a check (the pages after the first) the rule only becomes its names.
+	checked = nil
+	v, err := EventsVars(EventsParams{Zone: "z", RuleUUID: rule}, nil)
+	if f, _ := v["filter"].(map[string]any); err != nil || len(checked) != 0 || !reflect.DeepEqual(f["ruleNames"], MatcherNames(rule)) {
+		t.Errorf("no check: %v %v %v", v, err, checked)
 	}
 }

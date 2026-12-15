@@ -23,7 +23,7 @@ const (
   cdnSecurityEvents(zoneUuid: $zoneUuid, minutes: $minutes, limit: $limit, after: $after, filter: $filter) {
     events {
       timestampMs clientIp country asn asnOrg host method path status userAgent blockReason rule
-      requestId pop ja4 wouldRule wouldReason botScore
+      requestId pop ja4 wouldRule wouldReason botScore resolvedRule { kind uuid name type }
     }
     nextCursor { timestampMs requestId }
     visitorDataVisible
@@ -31,7 +31,7 @@ const (
 }`
 	querySecurityTop = `query CdnSecurityAnalytics($zoneUuid: ID!, $minutes: Int!, $by: CdnSecurityTopBy!, $limit: Int!) {
   cdnSecurityTop(zoneUuid: $zoneUuid, minutes: $minutes, by: $by, limit: $limit) {
-    key label events blocked challenged monitored rateLimited
+    key label displayLabel events blocked challenged monitored rateLimited
   }
 }`
 	queryWaf = `query CdnMetricsWaf($zoneUuid: ID!, $minutes: Int!) {
@@ -49,141 +49,54 @@ const (
 }`
 )
 
-// --- rules of the zone: what the edge names a rule by, and what the customer calls it ---
+// --- the rule of an event ---
 
-// Rule is the part of a zone rule the events need.
-type Rule struct {
-	UUID string `json:"uuid"`
-	Name string `json:"name"`
-	Type string `json:"rule_type"`
-}
+// The service names the rule of each event (resolvedRule) and gives each row of the ranking its readable label
+// (displayLabel), resolved against every rule the zone has now and the protections of the platform, as the REST routes
+// did. The client derives only the action and the reason, as the REST route did with action_for_reason.
 
-// Rules resolves the `rule` of an event against the rules the zone has now. The REST route did it in the API; the
-// public GraphQL returns the name the edge wrote, so the client does it, with the same rules.
-type Rules struct {
-	byFull  map[string]Rule
-	byShort map[string][]Rule
-	list    []Rule
-}
-
-// NewRules indexes the rules of a zone (GET /cdn/zones/{zone}/rules).
-func NewRules(rules []Rule) *Rules {
-	r := &Rules{byFull: map[string]Rule{}, byShort: map[string][]Rule{}, list: rules}
-	for _, rule := range rules {
-		clean := strings.ToLower(strings.ReplaceAll(rule.UUID, "-", ""))
-		r.byFull[clean] = rule
-		if len(clean) >= 8 {
-			r.byShort[clean[:8]] = append(r.byShort[clean[:8]], rule)
-		}
-	}
-	return r
-}
-
-// LoadRules reads the rules of a zone. It is the one REST read of these commands: the rules are configuration,
-// not analytics.
-func LoadRules(c *api.Client, zone string) (*Rules, error) {
-	raw, err := c.Get(fmt.Sprintf("/cdn/zones/%s/rules", zone))
-	if err != nil {
-		return nil, err
-	}
-	var rules []Rule
-	if err := json.Unmarshal(raw, &rules); err != nil {
-		return nil, fmt.Errorf("failed to parse response: %w", err)
-	}
-	return NewRules(rules), nil
-}
-
-// Has reports whether the zone has a rule with this uuid.
-func (r *Rules) Has(uuid string) bool {
-	if r == nil {
-		return false
-	}
-	for _, rule := range r.list {
-		if rule.UUID == uuid {
-			return true
-		}
-	}
-	return false
-}
+var (
+	rateLimitReasons  = map[string]bool{"rate_limit": true, "connection_limit": true, "bandwidth_limit": true}
+	requestIDPattern  = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
+	ruleIDPattern     = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+	securityActions   = map[string]bool{"blocked": true, "challenged": true, "rate_limited": true, "monitored": true}
+	securityTopByEnum = map[string]string{"reason": "REASON", "rule": "RULE", "ip": "IP", "asn": "ASN", "country": "COUNTRY",
+		"path": "PATH", "user_agent": "USER_AGENT", "pop": "POP", "ja4": "JA4"}
+)
 
 // MatcherNames are the four names the edge can give a rule: the short and the long base, each with and without _blk.
+// They are the ruleNames filter of `cdn events --rule`, as matcher_names of the REST route built them.
 func MatcherNames(ruleUUID string) []string {
 	clean := strings.ToLower(strings.ReplaceAll(ruleUUID, "-", ""))
 	short, long := "r"+clean[:min(8, len(clean))], "r"+clean
 	return []string{short, long, short + "_blk", long + "_blk"}
 }
 
-// What the edge names its own protections, with the name the customer reads.
-var managedRules = map[string]string{
-	"attack_live": "Under attack",
-	"bf_tool":     "Bot protection: known scripting tool",
-	"bf_chr":      "Bot protection: browser without client hints",
-	"bf_chr_any":  "Bot protection: browser without Accept",
-	"bf_nav":      "Bot protection: browser without Accept-Language",
-	"bf_fake":     "Bot protection: fake search crawler",
-	"ai_ua":       "AI crawlers",
-	"rep_fh1":     "FireHOL level1",
-	"rep_tor":     "Tor exit nodes",
-	"rep_off":     "CubePath offenders",
-	"rep_host":    "Hosting networks",
-	"bf_js":       "Bot protection: browser signals",
-	"bf_ja4":      "Bot protection: browser fingerprint mismatch",
-	"bf_nojs":     "Bot protection: no browser signals",
-}
-
-var reasonLabels = map[string]string{
-	"rep_firehol":      "Listed by FireHOL level1",
-	"bot_js_score":     "Browser signals scored low",
-	"bot_ja4_mismatch": "Browser fingerprint does not match its User-Agent",
-	"bot_no_score":     "No browser signals after several pages",
-}
-
-var (
-	systemRules       = map[string]bool{"bad_path": true, "allow_methods": true, "all_requests": true, "has_ua": true}
-	systemReasons     = map[string]bool{"waf": true}
-	emptyRuleReasons  = map[string]bool{"empty_ua": true}
-	rateLimitReasons  = map[string]bool{"rate_limit": true, "connection_limit": true, "bandwidth_limit": true}
-	matcherPattern    = regexp.MustCompile(`^r([0-9a-f]{8}|[0-9a-f]{32})(_blk)?$`)
-	requestIDPattern  = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
-	securityActions   = map[string]bool{"blocked": true, "challenged": true, "rate_limited": true, "monitored": true}
-	securityTopByEnum = map[string]string{"reason": "REASON", "rule": "RULE", "ip": "IP", "asn": "ASN", "country": "COUNTRY",
-		"path": "PATH", "user_agent": "USER_AGENT", "pop": "POP", "ja4": "JA4"}
-)
-
-// ruleInfo is {rule_kind, rule_uuid, rule_name, rule_type} of one event.
-type ruleInfo struct {
-	kind                string
-	uuid, name, ruleTyp any
-}
-
-func (r *Rules) resolve(rule, reason string) ruleInfo {
-	if r == nil {
-		r = NewRules(nil)
+// CheckRule fails with the 404 of the REST route ("Rule not found") when the zone has no rule with this uuid. The REST
+// route looked the uuid up among all the rules of the zone before it filtered by the matcher names; GraphQL takes the
+// names and looks nothing up, so the command reads that one rule with GET /cdn/zones/{zone}/rules/{uuid}, which answers
+// for a rule of any type (the WAF ones too) and 404 for one of another zone or deleted.
+func CheckRule(c *api.Client, zone, ruleUUID string) error {
+	notFound := &api.APIError{StatusCode: 404, Detail: "Rule not found"}
+	if !ruleIDPattern.MatchString(ruleUUID) {
+		// No rule of a zone has such an id, and it must not become another path.
+		return notFound
 	}
-	none := ruleInfo{kind: "unknown"}
-	if name, ok := managedRules[rule]; ok {
-		return ruleInfo{kind: "system", name: name}
+	raw, err := c.Get(fmt.Sprintf("/cdn/zones/%s/rules/%s", zone, ruleUUID))
+	if err != nil {
+		return err
 	}
-	if systemReasons[reason] || systemRules[rule] || (rule == "" && emptyRuleReasons[reason]) {
-		return ruleInfo{kind: "system"}
+	var rule struct {
+		UUID string `json:"uuid"`
 	}
-	m := matcherPattern.FindStringSubmatch(rule)
-	if m == nil {
-		return none
+	if err := json.Unmarshal(raw, &rule); err != nil {
+		return fmt.Errorf("failed to parse response: %w", err)
 	}
-	var found *Rule
-	if key := m[1]; len(key) == 32 {
-		if rule, ok := r.byFull[key]; ok {
-			found = &rule
-		}
-	} else if candidates := r.byShort[key]; len(candidates) == 1 {
-		// Two rules that share the prefix are told apart by the long name; the short one is not a guess.
-		found = &candidates[0]
+	if rule.UUID != ruleUUID {
+		// The REST route compared the uuid as written; another spelling the database matches is not the rule.
+		return notFound
 	}
-	if found == nil {
-		return none
-	}
-	return ruleInfo{kind: "customer", uuid: found.UUID, name: found.Name, ruleTyp: found.Type}
+	return nil
 }
 
 // actionForReason is `challenged`, `rate_limited`, `blocked` or `monitored` from the block reason of the log.
@@ -255,8 +168,10 @@ func normalizeClientIP(v string) (string, error) {
 	return addr.Unmap().String(), nil
 }
 
-// EventsVars builds the variables of one page of events and checks what the REST route checked.
-func EventsVars(p EventsParams, rules *Rules) (map[string]any, error) {
+// EventsVars builds the variables of one page of events and checks what the REST route checked, in its order.
+// ruleExists checks that the rule of --rule is a rule of the zone (CheckRule); nil leaves that check out (the pages
+// after the first one).
+func EventsVars(p EventsParams, ruleExists func(ruleUUID string) error) (map[string]any, error) {
 	if !securityActions[p.Action] && p.Action != "" {
 		return nil, badInput("action must be blocked, rate_limited, challenged or monitored")
 	}
@@ -279,8 +194,10 @@ func EventsVars(p EventsParams, rules *Rules) (map[string]any, error) {
 		filter["reason"] = p.Reason
 	}
 	if p.RuleUUID != "" {
-		if !rules.Has(p.RuleUUID) {
-			return nil, &api.APIError{StatusCode: 404, Detail: "Rule not found"}
+		if ruleExists != nil {
+			if err := ruleExists(p.RuleUUID); err != nil {
+				return nil, err
+			}
 		}
 		filter["ruleNames"] = MatcherNames(p.RuleUUID)
 	}
@@ -316,9 +233,9 @@ func EventsVars(p EventsParams, rules *Rules) (map[string]any, error) {
 	return vars, nil
 }
 
-// Events reads one page of GET .../security-events.
-func Events(ctx context.Context, c *api.Client, p EventsParams, rules *Rules) (json.RawMessage, error) {
-	vars, err := EventsVars(p, rules)
+// Events reads one page of GET .../security-events. ruleExists is the one of EventsVars.
+func Events(ctx context.Context, c *api.Client, p EventsParams, ruleExists func(ruleUUID string) error) (json.RawMessage, error) {
+	vars, err := EventsVars(p, ruleExists)
 	if err != nil {
 		return nil, err
 	}
@@ -326,30 +243,32 @@ func Events(ctx context.Context, c *api.Client, p EventsParams, rules *Rules) (j
 	if err != nil {
 		return nil, err
 	}
-	return ShapeEvents(data, rules)
+	return ShapeEvents(data)
 }
 
-func ShapeEvents(data json.RawMessage, rules *Rules) (json.RawMessage, error) {
+// ShapeEvents is the REST page. rule_kind, rule_uuid, rule_name and rule_type are resolvedRule of the event, which the
+// service resolves as the REST route did (the would rule of a monitored event); action and reason are derived here.
+func ShapeEvents(data json.RawMessage) (json.RawMessage, error) {
 	page, err := objOf(data, "cdnSecurityEvents")
 	if err != nil {
 		return nil, err
 	}
 	events := make([]obj, 0)
 	for _, e := range page.list("events") {
-		reason, rule := e.str("blockReason"), e.str("rule")
+		reason := e.str("blockReason")
 		action := actionForReason(reason, e.str("wouldReason"))
 		if action == "monitored" {
 			// A monitored row is told by what the rule would have done, not by what happened (nothing).
-			reason, rule = e.str("wouldReason"), e.str("wouldRule")
+			reason = e.str("wouldReason")
 		}
-		info := rules.resolve(rule, reason)
+		rule := e.obj("resolvedRule")
 		var ja4 any
 		if s, ok := e.nullable("ja4").(string); ok && s != "" {
 			ja4 = s
 		}
 		events = append(events, obj{
 			{"timestamp", tsMsZ(e.i64("timestampMs"))}, {"action", action}, {"reason", reason},
-			{"rule_kind", info.kind}, {"rule_uuid", info.uuid}, {"rule_name", info.name}, {"rule_type", info.ruleTyp},
+			{"rule_kind", rule.str("kind")}, {"rule_uuid", rule.nullable("uuid")}, {"rule_name", rule.nullable("name")}, {"rule_type", rule.nullable("type")},
 			{"status", e.num("status")}, {"client_ip", e.nullable("clientIp")}, {"user_agent", e.nullable("userAgent")}, {"ja4", ja4},
 			{"bot_score", e.nullable("botScore")}, {"country", e.str("country")}, {"asn", e.num("asn")}, {"asn_org", e.str("asnOrg")}, {"host", e.str("host")},
 			{"method", e.str("method")}, {"path", e.str("path")}, {"request_id", e.str("requestId")}, {"pop", e.str("pop")},
@@ -370,8 +289,8 @@ func SecurityTopBy() []string {
 	return []string{"reason", "rule", "ip", "asn", "country", "path", "user_agent", "pop", "ja4"}
 }
 
-// SecurityTop reads GET .../security-analytics. rules is only needed for by=rule and may be nil otherwise.
-func SecurityTop(ctx context.Context, c *api.Client, zone string, minutes int, by string, limit int, rules *Rules) (json.RawMessage, error) {
+// SecurityTop reads GET .../security-analytics.
+func SecurityTop(ctx context.Context, c *api.Client, zone string, minutes int, by string, limit int) (json.RawMessage, error) {
 	enum, ok := securityTopByEnum[by]
 	if !ok {
 		return nil, badInput("invalid by %q", by)
@@ -382,33 +301,21 @@ func SecurityTop(ctx context.Context, c *api.Client, zone string, minutes int, b
 	if err != nil {
 		return nil, err
 	}
-	return ShapeSecurityTop(data, zone, minutes, by, rules)
+	return ShapeSecurityTop(data, zone, minutes, by)
 }
 
-// ShapeSecurityTop gives the rows their readable label: the name of the rule for by=rule, the text of the
-// reasons that have one. visitor_data_visible is not in the answer (the field is FORBIDDEN without the permission
+// ShapeSecurityTop is the REST body. Its label is displayLabel, the readable label the service gives a row as the REST
+// route did: for by=rule the name of the rule (the key when it has none), for by=reason the text of the reasons that
+// have one, label for the rest. visitor_data_visible is not in the answer (the field is FORBIDDEN without the permission
 // for the visitor dimensions and masks nothing for the others).
-func ShapeSecurityTop(data json.RawMessage, zone string, minutes int, by string, rules *Rules) (json.RawMessage, error) {
+func ShapeSecurityTop(data json.RawMessage, zone string, minutes int, by string) (json.RawMessage, error) {
 	rows, err := rowsOf(data, "cdnSecurityTop")
 	if err != nil {
 		return nil, err
 	}
 	out := make([]obj, 0, len(rows))
 	for _, r := range rows {
-		label := r.str("label")
-		switch by {
-		case "rule":
-			if rules != nil {
-				if name, ok := rules.resolve(r.str("key"), "").name.(string); ok && name != "" {
-					label = name
-				}
-			}
-		case "reason":
-			if l, ok := reasonLabels[r.str("key")]; ok {
-				label = l
-			}
-		}
-		out = append(out, obj{{"key", r.str("key")}, {"label", label}, {"events", r.num("events")}, {"blocked", r.num("blocked")},
+		out = append(out, obj{{"key", r.str("key")}, {"label", r.str("displayLabel")}, {"events", r.num("events")}, {"blocked", r.num("blocked")},
 			{"challenged", r.num("challenged")}, {"monitored", r.num("monitored")}, {"rate_limited", r.num("rateLimited")}})
 	}
 	return marshal(obj{{"zone_uuid", zone}, {"period_minutes", minutes}, {"by", by}, {"retention_days", EventsRetentionDays}, {"data", out}})

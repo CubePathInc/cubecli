@@ -11,7 +11,7 @@ import (
 
 func TestEventsQueryAndOutput(t *testing.T) {
 	out, reqs, err := cmdtest.RunR(t, NewCmd(), gqlResponder(map[string]string{
-		"cdnSecurityEvents": `{"data":{"cdnSecurityEvents":{"events":[{"timestampMs":1795600800000,"clientIp":null,"country":"ES","asn":1,"asnOrg":"x","host":"a.example.com","method":"GET","path":"/x","status":403,"userAgent":null,"blockReason":"blocked_ip","rule":"","requestId":"r1","pop":"BCN","ja4":null,"wouldRule":"","wouldReason":""}],"nextCursor":{"timestampMs":1795600800000,"requestId":"r1"},"visitorDataVisible":false}}}`,
+		"cdnSecurityEvents": `{"data":{"cdnSecurityEvents":{"events":[{"timestampMs":1795600800000,"clientIp":null,"country":"ES","asn":1,"asnOrg":"x","host":"a.example.com","method":"GET","path":"/x","status":403,"userAgent":null,"blockReason":"blocked_ip","rule":"","requestId":"r1","pop":"BCN","ja4":null,"wouldRule":"","wouldReason":"","resolvedRule":{"kind":"unknown","uuid":null,"name":null,"type":null}}],"nextCursor":{"timestampMs":1795600800000,"requestId":"r1"},"visitorDataVisible":false}}}`,
 	}, nil), "events", "z1", "--minutes", "1440", "--action", "blocked", "--country", "es", "--asn", "64500", "--path-prefix", "/admin")
 	if err != nil {
 		t.Fatal(err)
@@ -135,13 +135,13 @@ func TestTablesEscapeVisitorText(t *testing.T) {
 		"cdnTopUrls":        `{"data":{"cdnTopUrls":[{"url":"` + evil + `","requests":1,"bandwidth":2}]}}`,
 		"cdnTopUserAgents":  `{"data":{"cdnTopUserAgents":[{"userAgent":"` + evil + `","requests":1}]}}`,
 		"cdnTopJa4":         `{"data":{"cdnTopJa4":[{"ja4":"x","requests":1,"userAgent":"` + evil + `"}]}}`,
-		"cdnSecurityTop":    `{"data":{"cdnSecurityTop":[{"key":"` + evil + `","label":"` + evil + `","events":3,"blocked":3,"challenged":0,"monitored":0,"rateLimited":0}]}}`,
+		"cdnSecurityTop":    `{"data":{"cdnSecurityTop":[{"key":"` + evil + `","label":"` + evil + `","displayLabel":"` + evil + `x","events":3,"blocked":3,"challenged":0,"monitored":0,"rateLimited":0}]}}`,
 		"cdnWafEvents":      `{"data":{"cdnWafEvents":[{"timestampMs":1795600800000,"host":"a.example.com","method":"GET","path":"` + evil + `","status":403,"country":"ES","asn":1,"clientIp":null,"score":9,"wouldBlock":true,"ruleIds":["` + evil + `"],"ruleset":"x","requestId":"r","pop":"BCN"}]}}`,
-		"cdnSecurityEvents": `{"data":{"cdnSecurityEvents":{"events":[{"timestampMs":1795600800000,"clientIp":null,"country":"ES","asn":1,"asnOrg":"x","host":"a.example.com","method":"GET","path":"` + evil + `","status":403,"userAgent":null,"blockReason":"blocked_ip","rule":"","requestId":"r1","pop":"BCN","ja4":null,"wouldRule":"","wouldReason":""}],"nextCursor":null,"visitorDataVisible":true}}}`,
+		"cdnSecurityEvents": `{"data":{"cdnSecurityEvents":{"events":[{"timestampMs":1795600800000,"clientIp":null,"country":"ES","asn":1,"asnOrg":"x","host":"a.example.com","method":"GET","path":"` + evil + `","status":403,"userAgent":null,"blockReason":"blocked_ip","rule":"","requestId":"r1","pop":"BCN","ja4":null,"wouldRule":"","wouldReason":"","resolvedRule":{"kind":"customer","uuid":"u","name":"` + evil + `","type":"firewall_ua"}}],"nextCursor":null,"visitorDataVisible":true}}}`,
 	}
 	for _, args := range [][]string{
 		{"metrics", "top-urls", "z1"}, {"metrics", "top-user-agents", "z1"}, {"metrics", "top-ja4", "z1"},
-		{"security-top", "z1", "--by", "path"}, {"metrics", "waf-events", "z1"}, {"events", "z1"},
+		{"security-top", "z1", "--by", "path"}, {"security-top", "z1", "--by", "rule"}, {"metrics", "waf-events", "z1"}, {"events", "z1"},
 	} {
 		out, _, err := cmdtest.RunR(t, NewCmd(), gqlResponder(answers, nil), args...)
 		if err != nil {

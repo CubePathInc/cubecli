@@ -160,17 +160,8 @@ others the IP column is "-".`,
 			var events []securityEvent
 			var raw []json.RawMessage
 			var next string
-			if _, err := eventsParams(cmd, args[0], cursor); err != nil {
-				return err
-			}
-			// The rules are read once: the events name the matcher the edge used, and the zone's rules give it its name.
-			s := output.NewSpinner("Fetching security events...")
-			s.Start()
-			rules, err := gqlread.LoadRules(client, args[0])
-			s.Stop()
-			if err != nil {
-				return err
-			}
+			// --rule must be a rule of the zone, as the REST route checked: once, before the first page.
+			checkRule := func(ruleUUID string) error { return gqlread.CheckRule(client, args[0], ruleUUID) }
 			for page := 0; page < maxPages; page++ {
 				params, err := eventsParams(cmd, args[0], cursor)
 				if err != nil {
@@ -178,11 +169,12 @@ others the IP column is "-".`,
 				}
 				s := output.NewSpinner("Fetching security events...")
 				s.Start()
-				resp, err := gqlread.Events(cmd.Context(), client, params, rules)
+				resp, err := gqlread.Events(cmd.Context(), client, params, checkRule)
 				s.Stop()
 				if err != nil {
 					return err
 				}
+				checkRule = nil
 				var p struct {
 					Events     []securityEvent `json:"events"`
 					NextCursor *string         `json:"next_cursor"`

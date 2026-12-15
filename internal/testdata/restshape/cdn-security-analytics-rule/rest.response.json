@@ -1,0 +1,64 @@
+{
+  "zone_uuid": "3f0c9b1e-5a6d-4c7e-9f21-0a1b2c3d4e5f",
+  "domain": "www.shop.example",
+  "period_minutes": 30,
+  "by": "rule",
+  "retention_days": 30,
+  "visitor_data_visible": true,
+  "data": [
+    {
+      "key": "attack_live",
+      "label": "Under attack",
+      "events": 9000,
+      "blocked": 0,
+      "challenged": 900,
+      "monitored": 0,
+      "rate_limited": 8100
+    },
+    {
+      "key": "r3c2d1e0f_blk",
+      "label": "Block scanners",
+      "events": 5400,
+      "blocked": 5400,
+      "challenged": 0,
+      "monitored": 0,
+      "rate_limited": 0
+    },
+    {
+      "key": "bf_js",
+      "label": "Bot protection: browser signals",
+      "events": 2600,
+      "blocked": 40,
+      "challenged": 0,
+      "monitored": 2560,
+      "rate_limited": 0
+    },
+    {
+      "key": "allow_methods",
+      "label": "allow_methods",
+      "events": 310,
+      "blocked": 310,
+      "challenged": 0,
+      "monitored": 0,
+      "rate_limited": 0
+    },
+    {
+      "key": "waf",
+      "label": "waf",
+      "events": 190,
+      "blocked": 190,
+      "challenged": 0,
+      "monitored": 0,
+      "rate_limited": 0
+    },
+    {
+      "key": "r0b0c0d0e_blk",
+      "label": "r0b0c0d0e_blk",
+      "events": 12,
+      "blocked": 12,
+      "challenged": 0,
+      "monitored": 0,
+      "rate_limited": 0
+    }
+  ]
+}

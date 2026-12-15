@@ -30,8 +30,12 @@ There is no fallback to the REST route: if the GraphQL read fails, the command f
 (`extensions.code` and `reason`, see `graphql-transport.md`). `managed-database show` still reads the inventory (name, plan,
 endpoint, backups) from `GET /managed-databases/{uuid}` and puts the four blocks of the metrics store, read from GraphQL, over
 the REST body (same keys, same place; `--json` prints the merge). If that GraphQL read fails, `show` keeps the four blocks
-of the REST body as they came and prints a warning on stderr: the inventory never depends on GraphQL. The protected IPs of DDoS capture and the rules of a zone are
-configuration, not analytics, and stay on REST.
+of the REST body as they came and prints a warning on stderr: the inventory never depends on GraphQL. The protected IPs of
+DDoS capture are configuration, not analytics, and stay on REST, as does the check of `cdn events --rule` (below).
+
+`resolvedRule` (events) and `displayLabel` (ranking) are fields the GraphQL API added on 2026-12-15. Against a server
+without them `cdn events` and `cdn security-top` fail with `GRAPHQL_VALIDATION_FAILED`: this version is released only once
+the API serves them.
 
 ## What the output keeps and what it loses
 
@@ -46,13 +50,23 @@ end to end with `--json`. They pass with these differences, which are fields Gra
   `next_cursor` only, without the `retention_days` and `visitor_data_visible` of the REST page, as it did before.
 - `top-countries` `country_name` is the country code, as the REST handler filled it (the recorded fixture, which
   spells the names, is wrong on this point).
-- `cdn events`: GraphQL returns the matcher the edge wrote (`rule`) and the block reason, not the action and the rule
-  name. The client resolves `action`, `rule_kind`, `rule_uuid`, `rule_name` and `rule_type` as the API did
-  (`RuleResolver`, `action_for_reason`), with the rules of the zone read once with `GET /cdn/zones/{z}/rules`. `--rule`
-  is turned into the four matcher names the edge can use. An event whose rule name is empty is `unknown`, unless the
-  reason is `waf` or `empty_ua`.
-- `cdn security-top`: `by=rule` gets the name of the rule from the zone's rules and `by=reason` the readable label of
-  the few reasons that have one, as REST did. `retention_days` is 30.
+- `cdn events`: `rule_kind`, `rule_uuid`, `rule_name` and `rule_type` are `resolvedRule` of the event (`kind`, `uuid`,
+  `name`, `type`). The service resolves the rule the edge wrote against every rule the zone has now (the WAF rules and the
+  edge rules, disabled or expired ones too) and the protections of the platform, as `RuleResolver` of the REST route did,
+  and for a `monitored` event it resolves the rule in monitor mode. The client keeps no copy of the rule names and reads no
+  rules to name them. `action` and `reason` have no field: the client derives them from `blockReason` and `wouldReason`
+  as `action_for_reason` did (`monitored` when only `wouldReason` is set, and then `reason` is `wouldReason`).
+- `cdn events --rule <uuid>`: the filter is the four matcher names the edge can give the rule (`ruleNames`). GraphQL does
+  not check that the uuid is a rule of the zone, and the REST route answered 404 `Rule not found` when it was not. So the
+  command reads that one rule once, before the first page, with `GET /cdn/zones/{z}/rules/{uuid}` (which answers for a rule
+  of any type, the WAF ones too), and a 404 there stops it before any GraphQL read. The uuid must match the stored one as
+  written, as the REST route compared it; text no rule id can have (anything but letters, digits and `-`) is `Rule not
+  found` without a request. Those two cases print the English text; the 404 of the API comes in the language of the
+  account, as the REST route's did.
+- `cdn security-top`: `label` is `displayLabel` of the row, the label the REST route gave: `by=rule` the name of the rule
+  (the key when it has none: `allow_methods`, `waf`, a rule deleted since or a short name two rules share), `by=reason` the
+  readable text of the four reasons that have one, the key or the organization (ASN) otherwise. No rules are read.
+  `retention_days` is 30.
 - `cdn events`: `bot_score` is `botScore` of the event (1 to 99, null when the request had no score), as the REST route
   gave it.
 - `ddos-mitigation traffic capture|stats`: `endTime` is the end of the window rounded up to the second, `startTime` is cut.
