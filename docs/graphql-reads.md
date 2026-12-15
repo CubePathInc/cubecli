@@ -42,7 +42,8 @@ end to end with `--json`. They pass with these differences, which are fields Gra
 - `domain`, and `from` and `to` of the routes that snap the window on the server (everything but the summary): left
   out. `zone_uuid`, `period_minutes`, `interval_seconds` and `group_by` are what the command sent.
 - `visitor_data_visible` of `cdn metrics waf-events` and `cdn security-top`: left out. Without the permission the visitor
-  fields are `null`, as the table of `cdn events` already shows with `-`. `cdn events` keeps it (the page returns it).
+  fields are `null`, as the table of `cdn events` already shows with `-`. `cdn events --json` prints `events` and
+  `next_cursor` only, without the `retention_days` and `visitor_data_visible` of the REST page, as it did before.
 - `top-countries` `country_name` is the country code, as the REST handler filled it (the recorded fixture, which
   spells the names, is wrong on this point).
 - `cdn events`: GraphQL returns the matcher the edge wrote (`rule`) and the block reason, not the action and the rule
@@ -65,8 +66,8 @@ end to end with `--json`. They pass with these differences, which are fields Gra
   with empty series); an unknown metric name is a 400 from the server. Series the instance has no data for come back empty.
 - `managed-database show`: `health.details` holds the keys the engine has (PostgreSQL, Valkey, ClickHouse, Kafka), the
   null ones of the flat GraphQL type are left out; for PostgreSQL and Valkey the row keys outside the schema are not served.
-  An instance GraphQL does not know is the 404 of REST, and a GraphQL failure fails the command: the blocks of the REST body
-  are never used as a fallback.
+  An instance the REST route does not know is its 404, without a GraphQL request. When GraphQL does not know the instance
+  or its read fails, `show` keeps the four blocks of the REST body and warns on stderr (see above).
 - `s3 events destination deliveries`: the bucket name is looked up in the bucket list; `available: false` is the 503 it
   used to be.
 - Numbers come back as the server wrote them; a float that was `12980100.0` in the REST body is `12980100`.
