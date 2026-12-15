@@ -66,7 +66,8 @@ func Summary(ctx context.Context, c *api.Client, zone string, minutes int) (json
 }
 
 // ShapeSummary is the REST body of the summary. previous and delta are null unless the query asked for them
-// (`compare: PREVIOUS_PERIOD`); the command does not, as the REST call did not.
+// (`compare: PREVIOUS_PERIOD`); the command does not, as the REST call did not. A change of delta is null when the
+// period before had no traffic, in GraphQL as in REST, and stays null here.
 func ShapeSummary(data json.RawMessage, zone string, minutes int) (json.RawMessage, error) {
 	s, err := objOf(data, "cdnSummary")
 	if err != nil {
@@ -78,8 +79,8 @@ func ShapeSummary(data json.RawMessage, zone string, minutes int) (json.RawMessa
 			{"total_bandwidth", p.num("totalBandwidth")}, {"cache_hit_rate", p.num("cacheHitRate")}, {"error_rate", p.num("errorRate")}}
 	}
 	if d := s.obj("delta"); d != nil {
-		delta = obj{{"total_requests_pct", d.num("totalRequestsPct")}, {"total_bandwidth_pct", d.num("totalBandwidthPct")},
-			{"cache_hit_rate_pp", d.num("cacheHitRatePp")}, {"error_rate_pp", d.num("errorRatePp")}}
+		delta = obj{{"total_requests_pct", d.nullable("totalRequestsPct")}, {"total_bandwidth_pct", d.nullable("totalBandwidthPct")},
+			{"cache_hit_rate_pp", d.nullable("cacheHitRatePp")}, {"error_rate_pp", d.nullable("errorRatePp")}}
 	}
 	return marshal(obj{
 		{"zone_uuid", zone}, {"period_minutes", minutes},
@@ -170,7 +171,8 @@ func Cache(ctx context.Context, c *api.Client, zone string, minutes, interval in
 }
 
 // ShapeCache folds the (bucket, status) rows into one point per bucket with the totals, as the REST route did:
-// only HIT and MISS count, the rest is ignored.
+// only HIT and MISS count, the rest is ignored, and a bucket with neither (only the empty status of the requests the
+// edge refused, or CLUSTER) is not in data.
 func ShapeCache(data json.RawMessage) (json.RawMessage, error) {
 	rows, err := rowsOf(data, "cdnCache")
 	if err != nil {
@@ -178,17 +180,22 @@ func ShapeCache(data json.RawMessage) (json.RawMessage, error) {
 	}
 	type bucket struct{ hits, misses, hitBytes, missBytes int64 }
 	byTS := map[int64]*bucket{}
-	for _, r := range rows {
-		b := byTS[r.i64("ts")]
+	at := func(ts int64) *bucket {
+		b := byTS[ts]
 		if b == nil {
 			b = &bucket{}
-			byTS[r.i64("ts")] = b
+			byTS[ts] = b
 		}
+		return b
+	}
+	for _, r := range rows {
 		switch r.str("cacheStatus") {
 		case "HIT":
+			b := at(r.i64("ts"))
 			b.hits += r.i64("requests")
 			b.hitBytes += r.i64("bytes")
 		case "MISS":
+			b := at(r.i64("ts"))
 			b.misses += r.i64("requests")
 			b.missBytes += r.i64("bytes")
 		}
