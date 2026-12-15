@@ -33,9 +33,13 @@ the REST body (same keys, same place; `--json` prints the merge). If that GraphQ
 of the REST body as they came and prints a warning on stderr: the inventory never depends on GraphQL. The protected IPs of
 DDoS capture are configuration, not analytics, and stay on REST, as does the check of `cdn events --rule` (below).
 
-`resolvedRule` (events) and `displayLabel` (ranking) are fields the GraphQL API added on 2026-12-15. Against a server
-without them `cdn events` and `cdn security-top` fail with `GRAPHQL_VALIDATION_FAILED`: this version is released only once
-the API serves them.
+`resolvedRule` (events) and `displayLabel` (ranking) are fields of cubepath-graphql `174929e`, newer than the server
+deployed when they were adopted here. Against a server without them `cdn events` and `cdn security-top` fail for every
+user: the document does not validate (`Cannot query field "resolvedRule" on type "CdnSecurityEvent"`, `data` null).
+`internal/gqlschema/schema.graphql` is the schema the client needs (its README says which commit): the tests validate
+every GraphQL document of the client against it, and `make release-check`, which the release workflow runs before
+GoReleaser, sends every document to api.cubepath.com without a credential and fails when the API refuses one. So a
+release fails until the server it needs is deployed.
 
 ## What the output keeps and what it loses
 

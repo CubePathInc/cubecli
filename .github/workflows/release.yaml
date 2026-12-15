@@ -20,6 +20,13 @@ jobs:
         with:
           go-version: "1.23"
 
+      - name: Test
+        run: make test
+
+      # A release goes out only once api.cubepath.com serves every field its GraphQL documents ask for.
+      - name: Check the API accepts every GraphQL document
+        run: make release-check
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v6
         with:

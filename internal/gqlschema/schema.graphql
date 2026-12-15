@@ -1,0 +1,1805 @@
+type AvailabilityGroup {
+  uuid: ID!
+  name: String!
+  vpsCount: Int!
+
+  """
+  Series of the group, aggregated over its servers. metrics null is cpu_avg (RATIO) and memory_total (BYTES); a list
+  answers the AvailabilityGroupMetric series asked, in that order. Each series is priced like a server series.
+  """
+  metrics(range: TimeRange! = H1, metrics: [AvailabilityGroupMetric!] = null): MetricsResult!
+}
+
+"""
+The series of an availability group: those of a server (VPSMetric, VPS.networkBreakdown) aggregated over the servers
+of the group. A server with no value in a bucket does not count in it. Rates are the sum over the servers.
+"""
+enum AvailabilityGroupMetric {
+  """Series cpu_avg, RATIO (0 to 1): the mean CPU usage of the servers."""
+  CPU_AVG
+
+  """Series cpu_max, RATIO (0 to 1): the CPU usage of the busiest server."""
+  CPU_MAX
+
+  """Series memory_total, BYTES: the memory in use summed over the servers."""
+  MEMORY_TOTAL
+
+  """Series disk_read_total, BYTES_PER_SECOND: the disk read rate summed over the servers."""
+  DISK_READ_TOTAL
+
+  """Series disk_write_total, BYTES_PER_SECOND: the disk write rate summed over the servers."""
+  DISK_WRITE_TOTAL
+
+  """Series network_receive_total, BYTES_PER_SECOND: the traffic received, summed over the servers."""
+  NETWORK_RECEIVE_TOTAL
+
+  """Series network_transmit_total, BYTES_PER_SECOND: the traffic sent, summed over the servers."""
+  NETWORK_TRANSMIT_TOTAL
+
+  """Series network_public_receive_total, BYTES_PER_SECOND: the public interfaces' traffic received, summed."""
+  NETWORK_PUBLIC_RECEIVE_TOTAL
+
+  """Series network_public_transmit_total, BYTES_PER_SECOND: the public interfaces' traffic sent, summed."""
+  NETWORK_PUBLIC_TRANSMIT_TOTAL
+
+  """Series network_private_receive_total, BYTES_PER_SECOND: the private interfaces' traffic received, summed."""
+  NETWORK_PRIVATE_RECEIVE_TOTAL
+
+  """Series network_private_transmit_total, BYTES_PER_SECOND: the private interfaces' traffic sent, summed."""
+  NETWORK_PRIVATE_TRANSMIT_TOTAL
+
+  """Series disk_space_used_total, BYTES: what the root file systems use, summed over the servers with a guest agent reading."""
+  DISK_SPACE_USED_TOTAL
+
+  """Series disk_space_total_total, BYTES: the size of the root file systems, summed over the servers with a guest agent reading."""
+  DISK_SPACE_TOTAL_TOTAL
+
+  """Series disk_space_usage, PERCENT (0 to 100): disk_space_used_total over disk_space_total_total."""
+  DISK_SPACE_USAGE
+}
+
+type BMCSensors {
+  """null when the BMC has not been polled recently."""
+  ipmiAvailable: Boolean
+  powerOn: Boolean
+  lastSeen: Timestamp
+  temperatures: [Sensor!]!
+  fans: [Sensor!]!
+}
+
+"""The summed traffic of one group of services."""
+type BandwidthGroup {
+  """
+  Location id, kind, project id, resource key, "total", or "none" for services without a location / project.
+  """
+  key: String!
+
+  """Location description, project or resource name; empty for kinds."""
+  label: String!
+  resourceCount: Int!
+
+  """
+  Series: bytes_in (into the services), bytes_out (out of them), BYTES_PER_SECOND.
+  """
+  metrics: MetricsResult!
+}
+
+"""How `bandwidthAggregate` groups the services."""
+enum BandwidthGroupBy {
+  TOTAL
+  LOCATION
+  KIND
+  PROJECT
+  RESOURCE
+}
+
+type BandwidthLocation {
+  id: ID!
+  name: String!
+  description: String
+}
+
+type BandwidthProject {
+  id: ID!
+  name: String!
+}
+
+"""A network service with its location, project and monthly transfer."""
+type BandwidthResource {
+  """Stable across kinds: "<kind>:<id>" (e.g. "vps:12", "baremetal:<uuid>")."""
+  key: String!
+  kind: BandwidthResourceKind!
+
+  """Numeric id for VPS, uuid for the other kinds."""
+  id: ID!
+  name: String!
+  status: String!
+  location: BandwidthLocation
+
+  """null for IP transit (organization wide)."""
+  project: BandwidthProject
+
+  """
+  Transfer included, in bytes (TB x 1024^4): the monthly allowance of a VPS plan; for a dedicated server the outbound transfer included per billing cycle, as Baremetal.includedBytes. null for the other kinds.
+  """
+  includedBytes: Float
+
+  """
+  Month-to-date by default; `month` is "YYYY-MM". A dedicated server gives its billing cycle, as Baremetal.bandwidthUsage. `inBytes` is traffic into the service, `outBytes` traffic out of it.
+  """
+  usage(month: String = null): BandwidthUsage!
+}
+
+"""A network service type of the Bandwidth Usage page."""
+enum BandwidthResourceKind {
+  VPS
+  BAREMETAL
+  LOAD_BALANCER
+  NAT_GATEWAY
+  TRANSIT
+}
+
+type BandwidthUsage {
+  inBytes: Float!
+  outBytes: Float!
+  totalBytes: Float!
+  periodStart: Timestamp!
+  periodEnd: Timestamp!
+}
+
+type Baremetal {
+  """The server uuid."""
+  id: ID!
+  uuid: ID!
+  label: String!
+
+  """
+  Series: network_in_bytes, network_out_bytes (BYTES_PER_SECOND), network_in_packets, network_out_packets (PACKETS_PER_SECOND). Bonded ports are summed. Counted at the switch port: network_in_* is traffic the server sent, network_out_* traffic it received.
+  """
+  metrics(range: TimeRange! = H1): MetricsResult!
+
+  """
+  The server's billing cycle so far, as stored for `month` ("YYYY-MM", the current month by default). `periodStart` is 00:00 UTC of the renewal day of the server's recurring invoice (the 1st of the month without one), never before the server was assigned to your organization; a cycle that started in the previous month is counted whole, so two months can overlap. Months up to 2026-10 were counted another way: each gives the 30 days before the month's last count (`periodStart` to `periodEnd`), and zeros with `periodStart` equal to `periodEnd` when the server was assigned to your organization after those 30 days began. `inBytes` is traffic into the server, `outBytes` traffic out of it.
+  """
+  bandwidthUsage(month: String = null): BandwidthUsage!
+
+  """
+  Rolling last 30 days, what the REST endpoint exposed as total_bandwidth_30d. `inBytes` is traffic into the server, `outBytes` traffic out of it.
+  """
+  bandwidth30d: BandwidthUsage
+
+  """
+  Outbound transfer included per billing cycle, in bytes (TB x 1024^4): the bandwidth add-on the server pays for, else its model's allowance, 333 TB when the model has none. Only outbound traffic counts against it. null when it cannot be read.
+  """
+  includedBytes: Float
+  sensors: BMCSensors!
+}
+
+type KubernetesCluster {
+  uuid: ID!
+  name: String!
+
+  """
+  Cluster status as GET /kubernetes/ returns it (provisioning, active, ...).
+  """
+  status: String!
+
+  """Configured Kubernetes version of the cluster, e.g. 1.31.5."""
+  version: String!
+
+  """The control plane runs in HA."""
+  haControlPlane: Boolean!
+
+  """Location name as GET /kubernetes/ returns it, e.g. us-hou-1."""
+  location: String
+
+  """The node pools of the cluster (MySQL read, no prices)."""
+  nodePools: [KubernetesNodePool!]!
+
+  """
+  Latest poll of the API server; null when the cluster has not been polled yet.
+  """
+  health: KubernetesHealth
+
+  """
+  The worker nodes of every pool, with what the Kubernetes API last reported about each.
+  """
+  nodes: [KubernetesNode!]!
+
+  """
+  Series: nodes_ready, nodes_total, pods_pending, pods_failed (COUNT), api_latency_ms (MILLISECONDS); buckets without a successful poll are absent.
+  """
+  metrics(range: TimeRange! = H1): MetricsResult!
+}
+
+type KubernetesComponent {
+  """cilium, api_proxy, konnectivity, coredns or autoscaler."""
+  name: String!
+  ready: Int!
+  desired: Int!
+}
+
+"""
+The latest poll of the cluster's API server by the monitoring collector.
+"""
+type KubernetesHealth {
+  polledAt: Timestamp!
+
+  """The API server answered the poll."""
+  up: Boolean!
+
+  """Every /readyz check passed."""
+  ready: Boolean!
+  readyzFailed: [String!]!
+  latencyMs: Int!
+  version: String!
+  nodesTotal: Int!
+  nodesReady: Int!
+  nodesCordoned: Int!
+  podsPending: Int!
+  podsFailed: Int!
+  components: [KubernetesComponent!]!
+
+  """metrics-server is installed: node usage is available."""
+  metricsServer: Boolean!
+  clientCertExpires: Timestamp
+  serverCertExpires: Timestamp
+
+  """
+  Empty, or dns / tcp / tls / unauthorized / readyz / timeout / http / decode.
+  """
+  errorKind: String!
+}
+
+"""
+A worker node: its DB row plus what the Kubernetes API last reported (null when never polled).
+"""
+type KubernetesNode {
+  name: String!
+
+  """Name of the node pool the node belongs to."""
+  pool: String
+  ready: Boolean
+  memoryPressure: Boolean
+  diskPressure: Boolean
+  pidPressure: Boolean
+  unschedulable: Boolean
+  kubeletVersion: String
+  allocatable: NodeResources
+
+  """Kubelet usage; null without metrics-server."""
+  usage: NodeResources
+  readySince: Timestamp
+  lastSeenAt: Timestamp
+
+  """The server behind the node; null when it is being deleted."""
+  vps: VPS
+
+  """
+  Series: ready (RATIO, share of polls that saw the node Ready), cpu_usage (RATIO of the allocatable CPU), memory_usage (BYTES); the usage series are empty without metrics-server.
+  """
+  metrics(range: TimeRange! = H1): MetricsResult!
+}
+
+"""A node pool of a cluster: plan, sizing and current workers. No prices."""
+type KubernetesNodePool {
+  uuid: ID!
+  name: String!
+
+  """Plan name, e.g. gp.small."""
+  plan: String!
+
+  """vCPUs of the plan."""
+  planCpu: Int!
+
+  """RAM of the plan in MB."""
+  planRamMb: Int!
+
+  """Disk of the plan in GB."""
+  planStorageGb: Int!
+  desiredNodes: Int!
+  minNodes: Int!
+  maxNodes: Int!
+  autoScale: Boolean!
+
+  """Workers of the pool that are not removed (the cluster's `nodes`)."""
+  nodeCount: Int!
+}
+
+"""
+One point of one probe: the average of the per-minute median RTT over a 5 minute moving window, in milliseconds, unrounded.
+"""
+type LatencyPoint {
+  ts: Timestamp!
+  latencyMs: Float!
+}
+
+"""
+The rows of one (probe, address) pair, ordered by ts. zone is the catalogue zone of the probe.
+"""
+type LatencySeries {
+  probeId: String!
+  zone: String!
+  ip: String!
+  points: [LatencyPoint!]!
+  """Country name of the probe in English ("" when the probe has none)."""
+  country: String!
+  """ISO 3166-1 alpha-2 in upper case ("" when unknown)."""
+  countryCode: String!
+  """Autonomous system number of the probe network; null when unknown."""
+  asn: Count
+  """Name of that network ("" when unknown)."""
+  asnName: String!
+}
+
+type LoadBalancer {
+  uuid: ID!
+  name: String!
+
+  """
+  Series: active_connections (CONNECTIONS), total_connections (CONNECTIONS_PER_SECOND), bytes_in, bytes_out (BYTES_PER_SECOND).
+  """
+  metrics(range: TimeRange! = H1): MetricsResult!
+
+  """Month-to-date by default; `month` is "YYYY-MM"."""
+  bandwidthUsage(month: String = null): BandwidthUsage!
+}
+
+"""
+All series of one result share the same timestamps (a bucket without data is absent from every series). `step` is the bucket size in seconds.
+"""
+type MetricsResult {
+  start: Timestamp!
+  end: Timestamp!
+  step: Int!
+  series: [Series!]!
+}
+
+type NatGateway {
+  uuid: ID!
+  name: String!
+
+  """Series: bytes_in, bytes_out (BYTES_PER_SECOND)."""
+  metrics(range: TimeRange! = H1): MetricsResult!
+
+  """Month-to-date by default; `month` is "YYYY-MM"."""
+  bandwidthUsage(month: String = null): BandwidthUsage!
+}
+
+enum NetworkTarget {
+  HOU
+  BCN
+  MIA
+  AMS
+  VA
+}
+
+type NodeResources {
+  """CPU in millicores."""
+  cpuM: Int!
+  memBytes: Float!
+
+  """Only for the allocatable resources."""
+  pods: Int
+}
+
+"""An Object Storage bucket of the caller's organization and its charts."""
+type ObjectStorageBucket {
+  uuid: ID!
+  name: String!
+  status: String!
+  projectId: ID
+  tierUuid: ID!
+  activeAt: Timestamp
+
+  """
+  Series: size_bytes (BYTES), objects (COUNT). Hourly, the value billing integrates (carried forward between samples). The size is measured by a scan of the bucket and can lag behind.
+  """
+  storage(range: TimeRange! = H24): MetricsResult!
+
+  """When the newest size sample was measured; null before the first one."""
+  storageMeasuredAt: Timestamp
+
+  """
+  Billable traffic: requests of the project's keys with status 2xx or 304, as totals per step (not rates). egress_bytes, cdn_bytes (bucket to the CDN, not egress), ingress_bytes (request bytes, approximate) in BYTES; class_a_requests, class_b_requests, free_requests in COUNT. The last point covers a step still in progress.
+  """
+  traffic(range: TimeRange! = H24, metrics: [ObjectStorageTrafficMetric!] = null): MetricsResult!
+
+  """
+  Every request to the bucket (any caller, anonymous included) by status class, totals per step (COUNT): responses_2xx, responses_3xx (304 included), responses_4xx, responses_5xx, responses_429 (part of 4xx: rate limited), responses_other (no answer sent).
+  """
+  responses(range: TimeRange! = H24): MetricsResult!
+
+  """Month-to-date by default; `month` is "YYYY-MM"."""
+  usage(month: String = null): ObjectStorageUsage!
+}
+
+"""Series of ObjectStorageBucket.traffic."""
+enum ObjectStorageTrafficMetric {
+  EGRESS_BYTES
+  CDN_BYTES
+  INGRESS_BYTES
+  CLASS_A_REQUESTS
+  CLASS_B_REQUESTS
+  FREE_REQUESTS
+}
+
+"""
+Month totals of one bucket: the quantities of GET /object-storage/usage.
+"""
+type ObjectStorageUsage {
+  storageGibHours: Float!
+  storageGibMonth: Float!
+  egressBytes: Float!
+  cdnBytes: Float!
+  classARequests: Float!
+  classBRequests: Float!
+  classBCdnRequests: Float!
+  periodStart: Timestamp!
+  periodEnd: Timestamp!
+}
+
+type Point {
+  ts: Timestamp!
+  value: Float!
+}
+
+type Query {
+  vps(id: ID!): VPS
+
+  """VPS visible to the caller, optionally filtered by project. Max 200."""
+  vpsList(projectId: ID = null): [VPS!]!
+  availabilityGroup(uuid: ID!): AvailabilityGroup
+  baremetal(id: ID!): Baremetal
+  transit(id: ID!): Transit
+  loadBalancer(uuid: ID!): LoadBalancer
+  natGateway(uuid: ID!): NatGateway
+  kubernetesCluster(uuid: ID!): KubernetesCluster
+
+  """
+  An Object Storage bucket of the caller's organization (scope object_storage:read).
+  """
+  objectStorageBucket(uuid: ID!): ObjectStorageBucket
+
+  """
+  Kubernetes clusters visible to the caller, optionally filtered by project. Max 200.
+  """
+  kubernetesClusters(projectId: ID = null): [KubernetesCluster!]!
+
+  """
+  Every network service of the organization (VPS, baremetal, load balancers, NAT gateways, IP transit) with its location, project and monthly transfer. Kinds the credential cannot read are left out unless asked for. Max 200 per kind.
+  """
+  bandwidthResources(projectId: ID = null, kinds: [BandwidthResourceKind!] = null): [BandwidthResource!]!
+
+  """
+  Traffic of the organization's network services summed per group (bytes_in into the services, bytes_out out of them). RESOURCE groups one area per service and needs `resourceKeys` (max 20).
+  """
+  bandwidthAggregate(range: TimeRange! = H1, groupBy: BandwidthGroupBy! = TOTAL, projectId: ID = null, kinds: [BandwidthResourceKind!] = null, locationIds: [ID!] = null, resourceKeys: [String!] = null): [BandwidthGroup!]!
+
+  """
+  Round trip time from the public probe catalogue towards one of the datacenters over the last `hours` hours (1 to 24, default 6). Anonymous: it needs no credential and is the only field that does not. The answer is kept 60 seconds and an address may ask 20 times a minute. Rows with an empty address are left out.
+  """
+  networkLatency(target: NetworkTarget!, hours: Int! = 6): [LatencySeries!]!
+}
+
+type Sensor {
+  name: String!
+  value: Float!
+  unit: Unit!
+}
+
+type Series {
+  """Stable machine name (cpu_usage, memory_usage, network_in_bytes, ...)."""
+  name: String!
+  unit: Unit!
+  points: [Point!]!
+}
+
+"""Preset time windows, same set the REST endpoints accept as time_range."""
+enum TimeRange {
+  H1
+  H3
+  H6
+  H12
+  H24
+  D3
+  D7
+  D30
+}
+
+"""Unix time in seconds (UTC)."""
+scalar Timestamp
+
+type Transit {
+  id: ID!
+
+  """Same series as Baremetal.metrics."""
+  metrics(range: TimeRange! = H1): MetricsResult!
+}
+
+"""Unit of a series. Frontends format by unit, never by metric name."""
+enum Unit {
+  RATIO
+  PERCENT
+  BYTES
+  BYTES_PER_SECOND
+  PACKETS_PER_SECOND
+  CONNECTIONS
+  CONNECTIONS_PER_SECOND
+  COUNT
+  CELSIUS
+  RPM
+  SECONDS
+  MILLISECONDS
+
+  """A count per second: the rate of a counter (queries, commands, rows, ...)."""
+  COUNT_PER_SECOND
+}
+
+type VPS {
+  id: ID!
+  name: String!
+  metrics(range: TimeRange! = H1, metrics: [VPSMetric!] = null): MetricsResult!
+
+  """
+  Series: network_public_receive_usage, network_public_transmit_usage (the public NIC), network_private_receive_usage, network_private_transmit_usage (the private network), BYTES_PER_SECOND. A side the server has no traffic data for has no points. The public and the private pair are each aligned on their own timestamps.
+  """
+  networkBreakdown(range: TimeRange! = H1): MetricsResult!
+
+  """Month-to-date by default; `month` is "YYYY-MM"."""
+  bandwidthUsage(month: String = null): BandwidthUsage!
+
+  """
+  State of the qemu guest agent of the server, from its newest reading of the last 2 hours: the disk series (VPSMetric DISK_SPACE_*, only returned when asked for) only have data while it is OK.
+  """
+  guestAgent: GuestAgentStatus!
+}
+
+enum VPSMetric {
+  CPU_USAGE
+  MEMORY_USAGE
+  DISK_READ
+  DISK_WRITE
+  NETWORK_RECEIVE
+  NETWORK_TRANSMIT
+
+  """Series disk_space_used, BYTES: what the root file system uses, read through the guest agent."""
+  DISK_SPACE_USED
+
+  """Series disk_space_total, BYTES: the size of the root file system."""
+  DISK_SPACE_TOTAL
+
+  """Series disk_space_usage, PERCENT (0 to 100): disk_space_used over disk_space_total."""
+  DISK_SPACE_USAGE
+}
+
+enum GuestAgentState {
+  """The agent answered and reported a file system."""
+  OK
+
+  """The server has no qemu-guest-agent installed."""
+  NO_AGENT
+
+  """The agent is installed but does not answer."""
+  NOT_RUNNING
+
+  """The read failed or timed out."""
+  ERROR
+
+  """No reading in the last 2 hours."""
+  UNKNOWN
+}
+
+type GuestAgentStatus {
+  state: GuestAgentState!
+
+  """When the newest reading was taken; null for UNKNOWN."""
+  checkedAt: Timestamp
+}
+
+# CONTRACT SDL of the public GraphQL schema for F4-F6 of plans/cdn-logs (impl/CONTRATO.md).
+# Frozen in ONE commit before parallel branches open. Policy afterwards: additive only, @deprecated with a date.
+#
+# How the files combine: this directory is the SDL of the PUBLIC schema (schema/schema.graphql of
+# cubepath-graphql). Each file only adds: `extend type Query { ... }`, new types, new enums, new inputs and the
+# scalars below. The one exception is `extend type LatencySeries` in latency.graphql, which the integrator folds into
+# the existing type. The public schema declares no directives (the door and the admin schema do), so permissions and
+# the internal origin of each field are written as `#` comments above the field, never as directives, and they do not
+# enter the schema file that the dashboard vendors.
+#
+# Comment convention above every root field:
+#   # internal: <field of schema/internal/*.graphql the public field mirrors>, or "new"
+#   # replaces: <REST route (annex B of the plan)>
+#   # scope: <scope the credential needs>; visitor: <what needs cdn_visitors:view>
+#
+# Units: Timestamp (already in the public schema) is Unix SECONDS; Count is an integer of 64 bits and carries every
+# Unix MILLISECOND value (`...Ms` fields, LogRange.from/to) and every counter that can pass 2^31.
+
+"""An integer of 64 bits (JSON number). Codegen of the dashboard maps it to number. Unix milliseconds and counters."""
+scalar Count
+
+"""A JSON object whose keys the server fixes (the closed list of fields of a log row). Never user-defined keys."""
+scalar JSONObject
+
+# F4: the log explorer (plan 2.2.1 completed). Dataset requests, origin_requests, security_events of cubepath_cdn.
+# Visitor fields (clientIp, userAgent, ja4, ja4s, referer, queryKeys, acceptLanguage) are catalog fields of audience
+# C1: the catalog, the rows and the facets of a caller without cdn_visitors:view never contain them.
+# Staff-only fields (pop, edge phases, bot raw, internal outcome) exist only in the admin schema.
+
+enum LogDataset { REQUESTS ORIGIN_REQUESTS SECURITY_EVENTS }
+enum LogFormat { CSV NDJSON }
+
+"""A closed list of low cardinality dimensions; the server rejects anything else. POP is staff only (admin schema)."""
+enum LogGroupBy { STATUS CACHE_STATUS COUNTRY OUTCOME REGION CONTENT_CATEGORY PROTOCOL DEVICE_TYPE SECURITY_ACTION POP }
+
+enum LogOp { EQ NE GT GTE LT LTE IN NIN CONTAINS STARTS_WITH ENDS_WITH EXISTS }
+
+"""The admission class of a read (plan 2.1.4)."""
+enum LogQueryClass { LIST NARROW ID_IP TEXT SERIES FACET SECURITY }
+
+"""The type of a catalog field: how the filter and the column behave."""
+enum LogFieldType { STRING NUMBER BOOLEAN TIMESTAMP STRING_ARRAY }
+
+"""Who may read a catalog field. C0: customer with cdn:read. C1: also cdn_visitors:view. STAFF: admin schema only.
+The public schema never returns a STAFF field."""
+enum LogAudience { C0 C1 STAFF }
+
+"""Null scope: every zone of the organization that is not deleted (All domains). The host is a condition of the filter,
+never a scope argument: it can only narrow, by intersection with the verified hostnames of the zones."""
+input LogScope { zoneUuid: ID }
+
+"""minutes XOR from/to (Unix milliseconds, UTC). The listing cuts at now - 15 s; at most 30 days back."""
+input LogRange { minutes: Int, from: Count, to: Count }
+
+input LogCond { field: String!, op: LogOp!, values: [String!]! }
+
+"""One of and, or, not, cond. Limits of the parser: 10 conditions, 50 values per IN, depth 4, value 253 characters."""
+input LogExpr { and: [LogExpr!], or: [LogExpr!], not: LogExpr, cond: LogCond }
+
+"""The normalized filter the server parsed (from q or from where): same shape as LogExpr, for the filter chips."""
+type LogExprOut { and: [LogExprOut!], or: [LogExprOut!], not: LogExprOut, cond: LogCondOut }
+type LogCondOut { field: String!, op: LogOp!, values: [String!]! }
+
+"""Where the next page starts: the last row of this one, as (timestampMs, requestId)."""
+type CdnLogCursor { timestampMs: Count!, requestId: String! }
+input CdnLogCursorInput { timestampMs: Count!, requestId: String! }
+
+input CdnLogsInput {
+  dataset: LogDataset!
+  scope: LogScope
+  range: LogRange!
+  """The query language. q OR where, never both (BAD_USER_INPUT reason filter)."""
+  q: String
+  where: LogExpr
+  """Columns of the audience's catalog; null is the default set."""
+  fields: [String!]
+  """1 to 200."""
+  limit: Int = 100
+  after: CdnLogCursorInput
+  """A live tail poll: takes or renews the session lease."""
+  tail: Boolean = false
+  """The signed token of the tail session that the last page returned; empty on the first poll. Additive (F4)."""
+  tailToken: String
+}
+
+"""What the server did to answer: for the badges, the warnings and the admission tests."""
+type LogPlan {
+  class: LogQueryClass!
+  """null when the read ran without an estimate (a list without conditions)."""
+  estimatedRows: Count
+  """Serial branches run (at most 4)."""
+  branches: Int!
+  retentionDays: Int!
+  """Newest instant the answer can contain (now - cut), Unix milliseconds."""
+  dataUntilMs: Count!
+  """Start of the window really read, after the claim date of each domain (domain_since_ms) and the retention."""
+  effectiveFromMs: Count!
+  """true for facets over a sample and for series that fall to the raw table with a clipped window."""
+  approximate: Boolean!
+}
+
+type CdnLogRow {
+  cursor: CdnLogCursor!
+  requestId: String!
+  timestampMs: Count!
+  """Only fields of the audience, grouped by category, camelCase keys; a closed list, never a column dump."""
+  values: JSONObject!
+  """Fields cut to their limit (path 4096, userAgent 512, referer 1024, queryKeys 2048)."""
+  truncatedFields: [String!]!
+  """Every String field that does not come from a closed enum of the server: third-party text, never HTML."""
+  untrustedFields: [String!]!
+}
+
+type CdnLogPage {
+  rows: [CdnLogRow!]!
+  """null when there are no more rows."""
+  next: CdnLogCursor
+  parsed: LogExprOut!
+  """The canonical q of the filter."""
+  canonical: String!
+  plan: LogPlan!
+  retentionDays: Int!
+  """false when the caller has no cdn_visitors:view: visitor fields are not in the rows."""
+  visitorDataVisible: Boolean!
+  """Only for a tail poll: the signed token of the session, to send back as input.tailToken. Additive (F4)."""
+  tailToken: String
+}
+
+"""One bucket of the chart. A partition: mitigated + cdn + origin (+ internal for staff) = every row of the bucket.
+group is the value of the groupBy dimension, null without groupBy."""
+type CdnLogBucket { tsMs: Count!, mitigated: Count!, cdn: Count!, origin: Count!, group: String, internal: Count }
+type CdnLogTotals { total: Count!, mitigated: Count!, cdn: Count!, origin: Count!, internal: Count }
+type CdnLogSeries {
+  buckets: [CdnLogBucket!]!
+  totals: CdnLogTotals!
+  intervalSeconds: Int!
+  """The distinct group values of the buckets, ordered by total: the client keys the chart by index, not by value."""
+  groups: [String!]!
+  plan: LogPlan!
+}
+
+type CdnLogFacetValue { value: String!, count: Count!, """Percent of total, 0 to 100.""" percent: Float! }
+type CdnLogFacet {
+  field: String!
+  values: [CdnLogFacetValue!]!
+  total: Count!
+  """The sample size when the facet is over the last N matches (100000), null when exact."""
+  sampleOf: Int
+  plan: LogPlan!
+}
+
+"""CSV or NDJSON text. A CSV cell that starts with = + - @, tab or carriage return is prefixed with '. At most 5000 rows
+and 8 MiB; the window at most 7 days."""
+type CdnLogExport { filename: String!, contentType: String!, content: String!, rows: Int!, truncated: Boolean! }
+
+type CdnLogField {
+  """camelCase name used in q, where, fields and the row values."""
+  name: String!
+  """English label; the dashboard translates it by name."""
+  label: String!
+  type: LogFieldType!
+  audience: LogAudience!
+  """Personal data of the visitor (C1): a filter or group on it needs cdn_visitors:view."""
+  visitor: Boolean!
+  """true when the value is third-party text (see CdnLogRow.untrustedFields)."""
+  untrusted: Boolean!
+  filterable: Boolean!
+  facetable: Boolean!
+  groupable: Boolean!
+  """The operators this field accepts."""
+  ops: [LogOp!]!
+  """The closed list of values for an enum field, null otherwise."""
+  enumValues: [String!]
+  """Cost class of a condition on it."""
+  class: LogQueryClass!
+  """A unit of the value (ms, bytes), null when none."""
+  unit: String
+  defaultColumn: Boolean!
+}
+type CdnLogCategory { key: String!, label: String!, fields: [CdnLogField!]! }
+type CdnLogCatalog {
+  dataset: LogDataset!
+  categories: [CdnLogCategory!]!
+  retentionDays: Int!
+  """Hash of the catalog: the client caches by it."""
+  version: String!
+}
+
+type CdnOriginAttempt { tsMs: Count!, server: String!, status: Int!, ttfbMs: Float, totalMs: Float, pop: String!, approximate: Boolean! }
+
+extend type Query {
+  # internal: new (also in the admin schema with @requires cdn:view + cdn_visitors:view and in the door with C0 forced)
+  # replaces: none (new)
+  # scope: cdn:read; visitor: only the fields of audience C1 appear
+  """The fields of a dataset the caller may read, by category."""
+  cdnLogsCatalog(dataset: LogDataset!, zoneUuid: ID): CdnLogCatalog!
+
+  # internal: new. replaces: none. scope: cdn:read; visitor: fields, filters and groups of audience C1
+  """A page of log rows, newest first, by cursor."""
+  cdnLogs(input: CdnLogsInput!): CdnLogPage!
+
+  # internal: new. replaces: none. scope: cdn:read; visitor: groupBy and filters of C1 are refused
+  """The request outcomes over time. The server computes the histogram; it never comes from loaded rows."""
+  cdnLogsSeries(
+    dataset: LogDataset!, scope: LogScope, range: LogRange!, q: String, where: LogExpr,
+    """10 to ..., at most 1500 buckets; null lets the server choose."""
+    intervalSeconds: Int, groupBy: LogGroupBy
+  ): CdnLogSeries!
+
+  # internal: new. replaces: none. scope: cdn:read; visitor: a facet on a C1 field is refused
+  """The values of one field with their counts. Low cardinality is exact; high cardinality is offered only over a sample."""
+  cdnLogsFacet(
+    dataset: LogDataset!, scope: LogScope, range: LogRange!, q: String, where: LogExpr,
+    field: String!, """1 to 50.""" limit: Int = 10
+  ): CdnLogFacet!
+
+  # internal: new. replaces: none. scope: cdn:read; visitor: C1 fields need cdn_visitors:view and a session or a token
+  # whose creator holds it. Always audited (data_access_log), fail closed.
+  """A synchronous export of the matching rows."""
+  cdnLogsExport(
+    dataset: LogDataset!, scope: LogScope, range: LogRange!, q: String, where: LogExpr,
+    fields: [String!], format: LogFormat!
+  ): CdnLogExport!
+
+  # internal: new. replaces: none. scope: cdn:read; visitor: none (no visitor data in origin attempts)
+  """The attempts of the edge against the origin for one request (dataset origin_requests)."""
+  cdnLogsOriginAttempts(zoneUuid: ID!, requestId: String!): [CdnOriginAttempt!]!
+}
+
+# F5: CDN analytics (the 24 non-security fields of schema/internal/cdn.graphql + cdn_latency.graphql).
+# Same field names and arguments as the door: root fields with zoneUuid (decision I16 of the plan), so the 472 L5
+# vectors and the arguments the dashboard already uses are reused. The window is `minutes`, or `from`/`to` in Unix
+# SECONDS (Timestamp), or the plan's absolute range; `Count` is 64 bit.
+#
+# Permissions: every field needs cdn:read. Visitor data (cdn_visitors:view, audience C1): cdnTopIps, cdnTopUserAgents,
+# cdnTopJa4 as a whole, and the filters clientIp and ja4s. Without it: FORBIDDEN, reason visitor_permission, with
+# extensions.field. cdnTopReferers is C0 (the host of the referer, as today).
+# Errors of the window: BAD_USER_INPUT reason window | range (extensions.maxMinutes) | limit | step.
+
+enum CdnCacheStatus { HIT MISS }
+enum CdnDeviceType { MOBILE DESKTOP BOT }
+
+"""The comparison cdnSummary adds: PREVIOUS_PERIOD reads the window of the same length that ends where this one starts
+and fills previous and delta (null when that window starts before the 30 days the log keeps)."""
+enum CdnCompare { NONE PREVIOUS_PERIOD }
+
+"""The dimension filters of the analytics, all optional and combined with AND; an empty list or null is no filter.
+countries upper case (2 letters), asns and statuses integers, statusRange as [min, max), at most 2000 entries per list,
+pathPrefix at most 2048 characters. hosts (up to 50, lower case, exact: a host with a port matches only the host with a
+port), methods (20), httpVersions (8), tlsVersions (8), contentTypes (20 prefixes), pops (50) and rules (80 names or
+rule uuids of the zone), every text at most 253 characters. Visitor filters (cdn_visitors:view): clientIp (one
+normalized address) and ja4s (up to 100, lower case; only cdnTopJa4 takes it, any other field answers BAD_USER_INPUT).
+refererHost is the host of the referer in lower case without www, "(other)" for a referer with no host and "-" for no
+referer. A filter a field does not accept is BAD_USER_INPUT reason filter with extensions.field."""
+
+input CdnFilter {
+  countries: [String!]
+  asns: [Int!]
+  statuses: [Int!]
+  statusRange: CdnStatusRange
+  cacheStatus: CdnCacheStatus
+  deviceType: CdnDeviceType
+  pathPrefix: String
+  hosts: [String!]
+  methods: [String!]
+  clientIp: String
+  refererHost: String
+  httpVersions: [String!]
+  tlsVersions: [String!]
+  contentTypes: [String!]
+  pops: [String!]
+  rules: [String!]
+  ja4s: [String!]
+}
+input CdnStatusRange { min: Int!, max: Int! }
+
+"""A comparison window: from and to in Unix seconds, UTC."""
+type CdnSummaryPeriod { from: Timestamp!, to: Timestamp!, totalRequests: Count!, totalBandwidth: Count!, cacheHitRate: Float!, errorRate: Float! }
+"""Change against the period before: percent for the volumes, percentage points for the two rates. A field is null
+when the period before had no traffic (no division by zero)."""
+type CdnSummaryDelta { totalRequestsPct: Float, totalBandwidthPct: Float, cacheHitRatePp: Float, errorRatePp: Float }
+
+"""cacheHitRate is HIT / (HIT + MISS) of the requests the CDN did not refuse itself, in percent: a redirect, a
+block, a CLUSTER answer and a request with no cache status are in neither count (the share was over every request
+until cf-mas-analitica). cacheByteHitRate is the same in bytes sent to the visitor, which is not the egress the origin
+was spared. errorRate, error4xxRate and error5xxRate are over the requests that were not refused by the CDN."""
+type CdnSummary {
+  totalRequests: Count!
+  totalBandwidth: Count!
+  cacheHitRate: Float!
+  errorRate: Float!
+  cacheHits: Count!
+  cacheMisses: Count!
+  cacheHitBytes: Count!
+  cacheMissBytes: Count!
+  cacheByteHitRate: Float!
+  error4xxRate: Float!
+  error5xxRate: Float!
+  """The window actually read (after the cut of the last 30 seconds), Unix seconds."""
+  from: Timestamp!
+  to: Timestamp!
+  """Only with compare: PREVIOUS_PERIOD and when the previous window is inside the retention."""
+  previous: CdnSummaryPeriod
+  delta: CdnSummaryDelta
+}
+"""timestamp is the start of the bucket in Unix seconds, UTC."""
+type CdnTimePoint { ts: Timestamp!, value: Float! }
+type CdnCachePoint { ts: Timestamp!, cacheStatus: String!, requests: Count!, bytes: Count! }
+"""The classes leave out the requests the CDN refused itself (is_blocked), which are blocked."""
+type CdnStatusCodes { status2xx: Count!, status3xx: Count!, status4xx: Count!, status5xx: Count!, blocked: Count! }
+"""One bucket of the status classes; ts is the start of the bucket. A bucket with no traffic has no point. A status
+of 0 or 1xx is in no class."""
+type CdnStatusPoint { ts: Timestamp!, status2xx: Count!, status3xx: Count!, status4xx: Count!, status5xx: Count!, blocked: Count! }
+"""Visitor data (cdn_visitors:view): the whole field cdnTopIps needs the permission. country, asn and organization are of
+the address."""
+type CdnIpRow { clientIp: String!, requests: Count!, bandwidth: Count!, blockedRequests: Count!, country: String!, asn: Count!, organization: String! }
+"""referer is the host of the Referer header in lower case without www: "" for no referer and "(other)" for one that
+is not a URL with a host. The URL and the query are never returned."""
+type CdnRefererRow { referer: String!, requests: Count!, bandwidth: Count! }
+"""requests and bandwidth are of the kind asked (the hits or the misses); totalRequests and hitRate (percent) cover the
+HIT and the MISS of the path. The edge folds PASS into MISS: a MISS path is one that is not cacheable or was not cached yet."""
+type CdnCacheUrlRow { url: String!, requests: Count!, bandwidth: Count!, totalRequests: Count!, hitRate: Float! }
+type CdnUrlRow { url: String!, requests: Count!, bandwidth: Count! }
+type CdnCountryRow { country: String!, requests: Count!, bandwidth: Count! }
+type CdnAsnRow { asn: Count!, organization: String!, requests: Count!, bandwidth: Count! }
+"""Visitor data (cdn_visitors:view). Third-party text: never HTML."""
+type CdnUserAgentRow { userAgent: String!, requests: Count! }
+"""Visitor data (cdn_visitors:view). A JA4 fingerprint of the TLS handshake and the requests that carried it. userAgent is one of the user agents seen with
+it (any of them). The fingerprint is empty on plain HTTP, behind a verified hop and when sillar could not compute it: those
+requests are left out."""
+type CdnJa4Row { ja4: String!, requests: Count!, userAgent: String }
+type CdnBlockedRow { reason: String!, requests: Count! }
+type CdnPopRow { pop: String!, requests: Count!, bandwidth: Count!, cacheHitPct: Float! }
+type CdnExtensionRow { extension: String!, requests: Count!, bandwidth: Count! }
+type CdnRegionRow { region: String!, bandwidth: Count!, requests: Count! }
+
+"""
+The attempts of the edge against the origin servers of a zone (cubepath_cdn.origin_requests), not the requests
+of the visitors: a retry or a revalidation counts, and the figures can fall short (the log drops rows when the
+node is overloaded). failed is an attempt that got no response (status 0): a connection error, a timeout or a
+visitor that left before the head, so it is not only the failures of the origin. p50Ms, p95Ms and p99Ms are the
+milliseconds to the response head (the connection and the TLS included) of the attempts that got a response, and
+totalP95Ms to the end of the body; all 0 when answered is 0. The log has data from 2026-11-15 only.
+edgeIncluded is false when the window is longer than 1440 minutes: edgeRequests and edgeBytes are then 0 and no
+offload is calculated. The pool image-transform and the background fetches are not counted.
+"""
+type CdnOriginSummary {
+  originRequests: Count!, answered: Count!, failed: Count!
+  status2xx: Count!, status3xx: Count!, status4xx: Count!, status5xx: Count!
+  bytesRead: Count!
+  p50Ms: Float!, p95Ms: Float!, p99Ms: Float!, totalP95Ms: Float!
+  edgeIncluded: Boolean!, edgeRequests: Count!, edgeBytes: Count!
+}
+"""
+server is the base URL of the origin as the edge wrote it, scheme://host:port (plus the base path of the first
+origin when the zone signs S3). lastSeenMs is Unix milliseconds. The units are those of CdnOriginSummary.
+"""
+type CdnOriginServerRow {
+  server: String!, originRequests: Count!, answered: Count!, failed: Count!
+  status4xx: Count!, status5xx: Count!, bytesRead: Count!
+  p50Ms: Float!, p95Ms: Float!, totalP95Ms: Float!, lastSeenMs: Count!
+}
+"""One bucket of the origin attempts; ts is the start of the bucket. A bucket with no attempt has no point."""
+type CdnOriginPoint {
+  ts: Timestamp!, originRequests: Count!, answered: Count!, failed: Count!, status5xx: Count!
+  p50Ms: Float!, p95Ms: Float!, p99Ms: Float!
+}
+
+"""
+Percentiles of a time in milliseconds. samples is how many measurements they come from; with samples 0 the
+percentiles are 0 and mean nothing. A bucket or a window with few samples gives noisy percentiles.
+"""
+type CdnLatencyStats { samples: Count!, p50: Float!, p95: Float!, p99: Float! }
+
+"""
+The time to first byte (TTFB) of the edge: from the start of the request until the head of the response is
+delivered to the connection. total is every answered HIT and MISS, hit and miss the two apart; a MISS includes the
+ones a sibling node served. What the CDN refused itself (a block, a challenge, a rate limit) and a response that
+never sent a head are left out, as the hit rate leaves them. The log measures it from 2026-11-24 21:00 UTC only.
+"""
+type CdnLatency { total: CdnLatencyStats!, hit: CdnLatencyStats!, miss: CdnLatencyStats! }
+
+"""One bucket of the TTFB; ts is the start of the bucket. A bucket with no sample has no point."""
+type CdnLatencyPoint { ts: Timestamp!, samples: Count!, p50: Float!, p95: Float!, p99: Float! }
+# The window of the analytics fields (internal comment, kept): by default the last `minutes` minutes without the last
+# 30 seconds. With `from` (Unix seconds, UTC) it is the absolute range [from, to): `to` defaults to now and is never later
+# than 30 seconds ago. `to` without `from`, `from` after `to`, more than 30 days or before the 30 days the log keeps is
+# BAD_USER_INPUT reason window. A window over 6 hours is estimated first: over the budget of its field it is BAD_USER_INPUT
+# reason range with extensions.maxMinutes (at least 360).
+extend type Query {
+  # internal: cdnSummary (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/summary
+  # scope: cdn:read; visitor: only the filter clientIp
+  # public change (plan 3.2): compare PREVIOUS_PERIOD fills previous and delta; one source for dashboard, cubecli, SDK and MCP
+  cdnSummary(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, filter: CdnFilter, compare: CdnCompare = NONE): CdnSummary!
+  # internal: cdnRequests (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/requests
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnRequests(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, intervalSeconds: Int! = 60, filter: CdnFilter): [CdnTimePoint!]!
+  # internal: cdnBandwidth (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/bandwidth (group_by=time)
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnBandwidth(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, intervalSeconds: Int! = 60, filter: CdnFilter): [CdnTimePoint!]!
+  # internal: cdnBandwidthByRegion (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/bandwidth (group_by=region)
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnBandwidthByRegion(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, filter: CdnFilter): [CdnRegionRow!]!
+  # internal: cdnCache (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/cache
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnCache(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, intervalSeconds: Int! = 60, filter: CdnFilter): [CdnCachePoint!]!
+  # internal: cdnStatusCodes (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/status-codes
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnStatusCodes(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, filter: CdnFilter): CdnStatusCodes!
+  # internal: cdnTopUrls (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/top-urls
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnTopUrls(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, limit: Int! = 20, filter: CdnFilter): [CdnUrlRow!]!
+  # internal: cdnTopCountries (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/top-countries
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnTopCountries(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, limit: Int! = 20, filter: CdnFilter): [CdnCountryRow!]!
+  # internal: cdnTopAsns (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/top-asn
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnTopAsns(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, limit: Int! = 20, filter: CdnFilter): [CdnAsnRow!]!
+  # internal: cdnTopUserAgents (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/top-user-agents
+  # scope: cdn:read; visitor: the whole field needs cdn_visitors:view
+  cdnTopUserAgents(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, limit: Int! = 20, filter: CdnFilter): [CdnUserAgentRow!]!
+  """The JA4 fingerprints of the TLS handshakes with the most requests (empty ones left out). The filter's ja4s narrows the list
+  to those fingerprints (at most 100, lower case). Visitor data, like cdnTopUserAgents."""
+  # internal: cdnTopJa4 (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/top-ja4
+  # scope: cdn:read; visitor: the whole field needs cdn_visitors:view
+  cdnTopJa4(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, limit: Int! = 20, filter: CdnFilter): [CdnJa4Row!]!
+  # internal: cdnBlocked (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/blocked
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnBlocked(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, filter: CdnFilter): [CdnBlockedRow!]!
+  # internal: cdnPops (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/pops
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnPops(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, filter: CdnFilter): [CdnPopRow!]!
+  # internal: cdnFileExtensions (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/file-extensions
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnFileExtensions(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, limit: Int! = 20, filter: CdnFilter): [CdnExtensionRow!]!
+  # cf-mas-analitica. cdnTopIps takes at most 360 minutes (a window of 1 to 360, or a range of up to 360): the
+  # group by client address of 24 hours of the busiest zone takes 18 s against the 20 s of the lane. cdnTopReferers
+  # at most 1440. The two top lists of paths by cache status are cdnTopCachedUrls (HIT) and cdnTopUncachedUrls
+  # (MISS), with the limits of cdnTopUrls. The status series is the limits of cdnRequests.
+  # internal: cdnStatusSeries (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/status-series
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnStatusSeries(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, intervalSeconds: Int! = 60, filter: CdnFilter): [CdnStatusPoint!]!
+  # internal: cdnTopIps (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/top-ips
+  # scope: cdn:read; visitor: the whole field needs cdn_visitors:view
+  cdnTopIps(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, limit: Int! = 20, filter: CdnFilter): [CdnIpRow!]!
+  # internal: cdnTopReferers (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/top-referers
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnTopReferers(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, limit: Int! = 20, filter: CdnFilter): [CdnRefererRow!]!
+  # internal: cdnTopCachedUrls (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/top-cached-urls
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnTopCachedUrls(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, limit: Int! = 20, filter: CdnFilter): [CdnCacheUrlRow!]!
+  # internal: cdnTopUncachedUrls (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/top-uncached-urls
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnTopUncachedUrls(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, limit: Int! = 20, filter: CdnFilter): [CdnCacheUrlRow!]!
+  # The three origin reads take the last `minutes` minutes only (0 to 4320, 3 days: the log of the busiest zone
+  # writes 59 million rows a day and a longer window does not fit the time of the lane); the log has no
+  # dimension of the visitor, so there is no filter. A list or a window over 1440 minutes is heavy. The servers
+  # list is limit 0 to 200. The window leaves out the last 30 seconds as the rest of the fields.
+  # internal: cdnOriginSummary (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/origin
+  # scope: cdn:read; visitor: none (no filter)
+  cdnOriginSummary(zoneUuid: ID!, minutes: Int! = 60): CdnOriginSummary!
+  # internal: cdnOriginServers (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/origin-servers
+  # scope: cdn:read; visitor: none (no filter)
+  cdnOriginServers(zoneUuid: ID!, minutes: Int! = 60, limit: Int! = 50): [CdnOriginServerRow!]!
+  # internal: cdnOriginSeries (schema/internal/cdn.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/origin-timeseries
+  # scope: cdn:read; visitor: none (no filter)
+  cdnOriginSeries(zoneUuid: ID!, minutes: Int! = 60, intervalSeconds: Int! = 60): [CdnOriginPoint!]!
+  """The window is at most 1440 minutes (a day), with minutes or with from and to."""
+  # internal: cdnLatency (schema/internal/cdn_latency.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/latency
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnLatency(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, filter: CdnFilter): CdnLatency!
+  # internal: cdnLatencySeries (schema/internal/cdn_latency.graphql)
+  # replaces: GET /cdn/zones/{uuid}/metrics/latency-timeseries
+  # scope: cdn:read; visitor: only the filter clientIp
+  cdnLatencySeries(zoneUuid: ID!, minutes: Int! = 60, from: Timestamp, to: Timestamp, intervalSeconds: Int! = 60, filter: CdnFilter): [CdnLatencyPoint!]!
+}
+
+# F5: CDN security, managed WAF, rule impact and detected attacks (plan 3.3 rows 3, 4, 5 and 8).
+# Names and arguments are those of schema/internal/cdn.graphql. Types differ from the door in the visitor fields:
+# the door returns the address, the user agent and the JA4 and cubepath-api decides who sees them; here the public
+# service decides, so those fields are NULLABLE and null without cdn_visitors:view (never an empty string, never
+# masked text). Grouping the security log by IP, USER_AGENT or JA4 without the permission is FORBIDDEN, reason
+# visitor_permission, extensions.field "by".
+# Every field needs cdn:read.
+
+"""The events of the security log of a zone (cubepath_cdn.security_events): the requests sillar refused,
+challenged or throttled. clientIp, userAgent and ja4 are personal data of the visitor and need the permission
+cdn_visitors:view. path is cut to 2048 characters and the query string is never kept.
+timestampMs is Unix milliseconds, UTC."""
+type CdnSecurityEvent {
+  timestampMs: Count!
+  """Visitor data (cdn_visitors:view): null without it."""
+  clientIp: String
+  country: String!
+  asn: Count!
+  asnOrg: String!
+  host: String!
+  method: String!
+  path: String!
+  status: Int!
+  """Visitor data (cdn_visitors:view): null without it. Third-party text."""
+  userAgent: String
+  blockReason: String!
+  rule: String!
+  requestId: String!
+  pop: String!
+  """Visitor data (cdn_visitors:view): null without it; empty on plain HTTP, behind a verified hop or when it could not be computed."""
+  ja4: String
+  """The rule in monitor mode that would have refused the request (its name, as `rule` for a refusal), for the events with
+  action monitored; empty for every other action."""
+  wouldRule: String!
+  """The reason of the rule that would have refused the request, for the events with action monitored (a rule in monitor
+  mode); empty for every other action."""
+  wouldReason: String!
+  """The score of the browser signals of the request (cdn-bot-js), from 1 to 99: lower is more likely a bot. Null when the
+  request had no score (the zone does not measure the browser, the page carried no script, or the request is older than
+  the score). Not personal data of the visitor: no permission beyond cdn:read."""
+  botScore: Int
+  """The rule of the event resolved against the rules the zone has now, as the REST event gave it (rule_kind, rule_uuid,
+  rule_name and rule_type): for an event with action monitored the rule in monitor mode that would have refused the request
+  (wouldRule, read with wouldReason), for every other action the rule that refused it (rule, read with blockReason). rule and
+  wouldRule stay the names the edge wrote."""
+  resolvedRule: CdnRuleRef!
+}
+"""Where the next page starts: the last row of this one, as (timestampMs, requestId)."""
+type CdnEventCursor { timestampMs: Count!, requestId: String! }
+input CdnEventCursorInput { timestampMs: Count!, requestId: String! }
+"""actions: blocked, challenged, rate_limited (derived from the block reason) and monitored (a request that a rule in
+monitor mode would have refused: no block reason, a would reason). A call that names none
+gets blocked and rate_limited: the challenges and the monitored requests are listed only when asked for. ruleNames is the list of
+matcher names the caller resolved from a rule (cubepath-api builds the four spellings). clientIp is one
+valid address. asn and status are not filters when null."""
+input CdnSecurityEventsFilter {
+  actions: [String!]
+  reason: String
+  ruleNames: [String!]
+  country: String
+  asn: Int
+  clientIp: String
+  pathPrefix: String
+  status: Int
+  requestId: String
+}
+type CdnSecurityEventsPage {
+  events: [CdnSecurityEvent!]!
+  nextCursor: CdnEventCursor
+  """false when the caller has no cdn_visitors:view: clientIp, userAgent and ja4 are null in every event."""
+  visitorDataVisible: Boolean!
+}
+
+"""A rule of the security log resolved against the rules the zone has now (RuleResolver of the REST routes): what the name
+the edge wrote stands for. kind is the REST rule_kind:
+- customer: a rule of the zone, named by its matcher (r<8 hex> for the rule whose uuid starts with those digits, r<32 hex>
+  when two rules of the zone share the prefix, either with _blk after it for the block list of a deny rule), and only when
+  exactly one rule of the zone carries that name. uuid, name and type are set.
+- system: not a rule of the customer. A protection of the platform has a name (Under attack, the Bot protection checks such
+  as "Bot protection: browser signals", AI crawlers, FireHOL level1, Tor exit nodes, CubePath offenders, Hosting networks);
+  the other causes (bad_path, allow_methods, all_requests, has_ua, an empty rule with reason empty_ua, and every event of
+  the managed WAF, reason waf) have none. uuid and type are null.
+- unknown: a name no rule of the zone carries now (a rule deleted since, an old node, the short name of a prefix that two
+  rules share, an empty rule): never a guess. uuid, name and type are null."""
+type CdnRuleRef {
+  """customer, system or unknown (the REST rule_kind)."""
+  kind: String!
+  """The uuid of the rule of the zone for kind customer, null otherwise (the REST rule_uuid)."""
+  uuid: String
+  """The name of the rule for kind customer (written by the customer: third-party text), the name of the protection of the
+  platform for the system ones that have one, null otherwise (the REST rule_name)."""
+  name: String
+  """The type of the rule of the zone for kind customer (firewall_ip, firewall_country, firewall_asn, firewall_ua, rate_limit,
+  js_challenge, limit_download_speed, limit_connections, limit_bandwidth, bypass, block, or any other type of a rule of the
+  zone), null otherwise (the REST rule_type)."""
+  type: String
+}
+
+"""What to group the security log by. REASON is the block reason (the would reason of a monitored request), RULE the
+rule name the edge wrote (the would rule of a monitored request), the rest are the column of the same name; JA4 reads
+the fingerprint, which is empty for most of the log until sillar 0.3.20 writes it. IP, USER_AGENT and JA4 are personal
+data of the visitor: the door returns them and cubepath-api decides who sees them (cdn_visitors:view)."""
+enum CdnSecurityTopBy { REASON RULE IP ASN COUNTRY PATH USER_AGENT POP JA4 }
+"""One group of the security log. key is the value of the dimension; label is the organization for ASN and the key for the
+rest (displayLabel is the readable label of the REST route). The four counters split events by action: blocked,
+challenged (js_challenge), rate_limited and monitored (would have been refused by a rule in monitor mode); events is
+their sum."""
+type CdnSecurityTopRow {
+  key: String!
+  label: String!
+  events: Count!
+  blocked: Count!
+  challenged: Count!
+  monitored: Count!
+  rateLimited: Count!
+  """The label the REST route showed for the group (GET /cdn/zones/{uuid}/security-analytics): by RULE the name of the rule
+  the key stands for (resolvedRule.name: the name of a rule of the zone, or of a protection of the platform such as "Bot
+  protection: browser signals"), by REASON the readable name of four reasons (rep_firehol "Listed by FireHOL level1",
+  bot_js_score "Browser signals scored low", bot_ja4_mismatch "Browser fingerprint does not match its User-Agent",
+  bot_no_score "No browser signals after several pages"), and label for every other dimension and every key without a name.
+  By RULE it may be the name a customer wrote: third-party text."""
+  displayLabel: String!
+  """By RULE, the rule the key stands for, resolved as the events resolve theirs: the key read with no reason, except the key
+  waf, which the edge writes only for the managed WAF and so is kind system like its events. null for every other dimension."""
+  resolvedRule: CdnRuleRef
+}
+"""One bucket of the security log by action; ts is the start of the bucket in Unix seconds, UTC. A bucket with no events has no point."""
+type CdnSecurityTimePoint { ts: Timestamp!, blocked: Count!, challenged: Count!, monitored: Count!, rateLimited: Count! }
+"""The filter of the analytics of the security log. actions are the same four as the events (none: every action);
+ruleNames at most 8 of at most 80 characters; reason, country (2 letters) and asn narrow the log. A filter that is not
+given is no filter."""
+input CdnSecurityTopFilter { reason: String, ruleNames: [String!], actions: [String!], country: String, asn: Int }
+
+"""What the managed rule set found on a zone, from the waf_* columns of the request log. A request that was
+skipped carries the rule set name too, so evaluated leaves it out. wouldBlock is flagged with a score of 5 or
+more (indicative). blocked is the requests the zone in block mode answered with a 403 (waf_action block); evaluated
+holds them, flagged does not. ruleset is the latest name@version seen in the window, empty when none. notes are the
+warnings about the zone configuration (waf_notes of the REST route)."""
+type CdnWafSummary { evaluated: Count!, flagged: Count!, wouldBlock: Count!, blocked: Count!, skipped: Count!, ruleset: String!, notes: [String!]! }
+"""category and description come from the embedded catalog of the rule set (rule_info of the REST route); null for a rule it does not know."""
+type CdnWafRuleRow { ruleId: String!, hits: Count!, category: String, description: String }
+type CdnWafPathRow { path: String!, hits: Count! }
+type CdnWafCountryRow { country: String!, hits: Count! }
+"""wouldBlock is score >= 5 (indicative, the request was let through). clientIp is visitor data (cdn_visitors:view):
+null without it."""
+type CdnWafEvent {
+  timestampMs: Count!
+  host: String!
+  method: String!
+  path: String!
+  status: Int!
+  country: String!
+  asn: Count!
+  clientIp: String
+  score: Count!
+  wouldBlock: Boolean!
+  ruleIds: [String!]!
+  ruleset: String!
+  requestId: String!
+  pop: String!
+}
+
+"""What a rule would have affected, to show before it is saved (cf-impacto-regla). Every list is optional, at least one
+dimension is required; a request matches when it satisfies every one that is given. clientCidrs is personal data of the
+visitor (cubepath-api asks for cdn_visitors:view first): addresses or CIDR, up to 50, no wider than /8 (IPv4) or /32
+(IPv6), no zone. countries up to 50, two letters. asns up to 50. pathExact up to 4 paths and pathPrefix, both starting
+with "/" and up to 2048 characters."""
+input CdnRuleImpactFilter {
+  clientCidrs: [String!]
+  countries: [String!]
+  asns: [Int!]
+  pathExact: [String!]
+  pathPrefix: String
+}
+"""The last `minutes` minutes of the zone. requests, bandwidth, distinctIps and alreadyRefused are of the requests the rule
+matches (alreadyRefused are the ones the CDN had already refused itself). servedOk is what the rule would really have cut:
+the matching requests served with a status under 400. zoneServedOk is the same for the whole zone, zoneRequests every
+request of the zone. The share of the rule is servedOk over zoneServedOk, not over zoneRequests: under an attack most
+requests are already refused."""
+type CdnRuleImpact {
+  requests: Count!, bandwidth: Count!, distinctIps: Count!, alreadyRefused: Count!
+  servedOk: Count!, zoneServedOk: Count!, zoneRequests: Count!
+  """requests over zoneRequests, and servedOk over zoneServedOk, in percent with 2 decimals (the REST share_of_zone and
+  share_of_served): one source for dashboard, cubecli, SDK and MCP."""
+  shareOfZone: Float!
+  shareOfServed: Float!
+  """Only when the filter has clientCidrs: whether the address of the caller (the trusted client IP of the request, not a
+  claim) is in one of them; null otherwise."""
+  callerMatches: Boolean
+}
+
+# The window of the thirteen analytics fields. By default it is the last `minutes` minutes without the last
+# 30 seconds. With `from` (Unix seconds, UTC) it is the absolute range [from, to): `minutes` is then ignored, `to`
+# defaults to now and is never later than 30 seconds ago, and a window that is empty is an empty answer. `to`
+# without `from`, a `from` after `to`, a window of more than 30 days or one that starts before the 30 days the log
+# keeps is BAD_USER_INPUT with reason "window". The first and last bucket of a series may be partial when from and
+# to are not multiples of intervalSeconds. A window of more than 6 hours is estimated before it runs: one that
+# holds more rows than the budget of its field is BAD_USER_INPUT with reason "range" and
+"""Detected attacks (new field; the REST route was cdn/zones/{z}/attack-incidents, MySQL tables cdn_attack_incidents and
+cdn_attack_incident_details written by cdn-guard). The last 90 days, newest first, mode notify or on only."""
+enum CdnAttackDetailType { ASN COUNTRY PATH IP UA }
+type CdnAttackDetail { key: String!, percentage: Float!, requests: Count! }
+"""One kind of contributor of an incident, at most 5 entries by percentage. IP and UA groups are visitor data
+(cdn_visitors:view) and are absent without it."""
+type CdnAttackDetailGroup { type: CdnAttackDetailType!, items: [CdnAttackDetail!]! }
+type CdnAttackIncident {
+  uuid: ID!
+  """Unix milliseconds, UTC."""
+  startedAtMs: Count!
+  endedAtMs: Count
+  active: Boolean!
+  """true when the under attack mode was switched on for the zone (mode on)."""
+  mitigated: Boolean!
+  peakRps: Float!
+  """null when the detector had no baseline."""
+  baselineRps: Float
+  level: Int!
+  details: [CdnAttackDetailGroup!]!
+}
+type CdnAttackIncidents {
+  incidents: [CdnAttackIncident!]!
+  """false when the caller has no cdn_visitors:view: the IP and UA groups are absent."""
+  visitorDataVisible: Boolean!
+}
+
+extend type Query {
+  # internal: cdnSecurityEvents (schema/internal/cdn.graphql). replaces: GET /cdn/zones/{uuid}/security-events
+  # scope: cdn:read; visitor: clientIp, userAgent and ja4 of the rows (null without), and the filter clientIp (FORBIDDEN)
+  cdnSecurityEvents(zoneUuid: ID!, minutes: Int! = 60, limit: Int! = 50, after: CdnEventCursorInput, filter: CdnSecurityEventsFilter): CdnSecurityEventsPage!
+
+  # internal: cdnSecurityTop (schema/internal/cdn.graphql). replaces: GET /cdn/zones/{uuid}/security-analytics
+  # scope: cdn:read; visitor: by IP, USER_AGENT or JA4 (FORBIDDEN without the permission)
+  """The security log grouped by one dimension, most events first (minutes 0 to 43200, limit 1 to 200). The window leaves out
+  the last 30 seconds."""
+  cdnSecurityTop(zoneUuid: ID!, minutes: Int! = 60, by: CdnSecurityTopBy!, limit: Int! = 20, filter: CdnSecurityTopFilter): [CdnSecurityTopRow!]!
+
+  # internal: cdnSecurityTimeline (schema/internal/cdn.graphql). replaces: GET /cdn/zones/{uuid}/security-analytics/timeline
+  # scope: cdn:read; visitor: none
+  """The security log by action over time (minutes 0 to 43200, bucketSeconds 10 or more, at most 1500 buckets)."""
+  cdnSecurityTimeline(zoneUuid: ID!, minutes: Int! = 60, bucketSeconds: Int! = 300, filter: CdnSecurityTopFilter): [CdnSecurityTimePoint!]!
+
+  # internal: cdnWafSummary (schema/internal/cdn.graphql). replaces: GET /cdn/zones/{uuid}/metrics/waf (summary and notes)
+  # scope: cdn:read; visitor: none
+  cdnWafSummary(zoneUuid: ID!, minutes: Int! = 60): CdnWafSummary!
+  # internal: cdnWafRules. replaces: GET /cdn/zones/{uuid}/metrics/waf (top_rules). scope: cdn:read; visitor: none
+  cdnWafRules(zoneUuid: ID!, minutes: Int! = 60, limit: Int! = 20): [CdnWafRuleRow!]!
+  # internal: cdnWafPaths. replaces: GET /cdn/zones/{uuid}/metrics/waf (top_paths). scope: cdn:read; visitor: none
+  cdnWafPaths(zoneUuid: ID!, minutes: Int! = 60, limit: Int! = 20): [CdnWafPathRow!]!
+  # internal: cdnWafCountries. replaces: GET /cdn/zones/{uuid}/metrics/waf (top_countries). scope: cdn:read; visitor: none
+  cdnWafCountries(zoneUuid: ID!, minutes: Int! = 60, limit: Int! = 20): [CdnWafCountryRow!]!
+  # internal: cdnWafEvents. replaces: GET /cdn/zones/{uuid}/metrics/waf/events
+  # scope: cdn:read; visitor: clientIp of the rows (null without)
+  cdnWafEvents(zoneUuid: ID!, minutes: Int! = 60, limit: Int! = 50, minScore: Int! = 0, ruleId: String): [CdnWafEvent!]!
+
+  # internal: cdnRuleImpact (schema/internal/cdn.graphql). replaces: GET /cdn/zones/{uuid}/rule-impact
+  # scope: cdn:read; visitor: filter.clientCidrs needs cdn_visitors:view (FORBIDDEN without it)
+  # minutes 1 to 1440. The REST route turned `path` into pathExact/pathPrefix and `caller_matches` into callerMatches.
+  cdnRuleImpact(zoneUuid: ID!, minutes: Int! = 1440, filter: CdnRuleImpactFilter!): CdnRuleImpact!
+
+  # internal: new (MySQL, no door field). replaces: GET /cdn/zones/{uuid}/attack-incidents
+  # scope: cdn:read; visitor: the IP and UA groups of details need cdn_visitors:view (absent without it)
+  """Attacks the automatic detector found on the zone in the last 90 days, newest first (limit 1 to 100)."""
+  cdnAttackIncidents(zoneUuid: ID!, limit: Int! = 20): CdnAttackIncidents!
+}
+
+# F6: DNS analytics of a zone (schema/internal/dns.graphql, 1:1). The six fields keep the door's names, arguments and
+# types; only the transport changes (a public credential with dns:read instead of the assertion).
+# The customer sees the resolver as its /24 (IPv4) or /48 (IPv6) network, its country and ASN, never its address:
+# there is no visitor field and no cdn_visitors:view in DNS (decision D22 of dns-logs-clickhouse). Window of DnsFilter:
+# from and to in Unix seconds, between 15 minutes and 90 days; BAD_USER_INPUT reason range when the read needs 7 days at
+# most. Budget per organization: DNS 120 + 40 per minute (plan 3.2), RATE_LIMITED reason budget.
+
+"""What a series or a ranking is grouped by. RECORD (a name with its type) is for rankings only."""
+enum DnsDimension { QNAME QTYPE RCODE POP SRC_NET DST_IP PROTO COUNTRY ASN RECORD }
+
+"""The narrowing of every block of the panel at once. A list that is empty or not given is no filter, and every
+list takes 50 values at most. qnames are lower case without the final dot; qtypes and rcodes are the numbers of the
+protocol (28 is AAAA, 3 is NXDOMAIN); pops are the names of the PoPs (bcn01); srcNets are an address or a network
+(1.2.3.4 or 1.2.3.0/24, 2001:db8:1::/48), which become the /24 or /48 that contains them; dstIps are our anycast
+addresses; protos are udp or tcp."""
+input DnsFilter {
+  from: Timestamp!
+  to: Timestamp!
+  qnames: [String!]
+  qtypes: [Int!]
+  rcodes: [Int!]
+  pops: [String!]
+  srcNets: [String!]
+  dstIps: [String!]
+  protos: [String!]
+  countries: [String!]
+  asns: [Int!]
+}
+
+type DnsPoint { ts: Timestamp!, queries: Count! }
+"""key is the value as the log stores it (the number of a type or a code, the PoP, the network) and label the
+text to show (AAAA, NXDOMAIN, AS13335). queries is the sum over the window. A bucket with no queries has a point of 0."""
+type DnsSeries { key: String!, label: String!, queries: Count!, points: [DnsPoint!]! }
+"""total is every query of the window, bucket by bucket, and series the first `top` values of the dimension, most
+queries first. from and to are the window as widened to whole buckets, intervalSeconds the bucket."""
+type DnsOverview { from: Timestamp!, to: Timestamp!, intervalSeconds: Int!, total: [DnsPoint!]!, series: [DnsSeries!]! }
+
+"""avgQps is the queries over the seconds of the window. avgProcessingMs is the time CoreDNS took to answer, from the
+query to the response, without the network. The percentiles are available when the window allows them
+(percentilesAvailable): 0 otherwise."""
+type DnsStats {
+  from: Timestamp!
+  to: Timestamp!
+  queries: Count!
+  avgQps: Float!
+  avgProcessingMs: Float!
+  percentilesAvailable: Boolean!
+  p50Ms: Float!
+  p95Ms: Float!
+  p99Ms: Float!
+}
+
+"""A PoP with its place on the map. name and location are empty and lat and lon 0 for a PoP the table of places does
+not have yet."""
+type DnsDatacenter { pop: String!, name: String!, location: String!, lat: Float!, lon: Float!, queries: Count! }
+type DnsDatacenterPage { total: Count!, page: Int!, pageSize: Int!, queries: Count!, rows: [DnsDatacenter!]! }
+
+"""One value of a ranking. For RECORD, key is the name and key2 the number of the type, and label reads "name TYPE"."""
+type DnsTopRow { key: String!, key2: String!, label: String!, queries: Count! }
+
+"""The filtered rows of the log, newest first, as CSV text (the REST route answered text/csv with Content-Disposition,
+X-Rows and X-Truncated: the dashboard now builds the Blob from this). truncated says the window holds more rows than
+limit. The response is cut at 16 MiB (QUERY_TOO_COMPLEX reason response_size)."""
+type DnsCsv { filename: String!, csv: String!, rows: Int!, truncated: Boolean! }
+
+extend type Query {
+  # internal: dnsZoneOverview (schema/internal/dns.graphql). replaces: GET /dns/zones/{uuid}/metrics/overview
+  # scope: dns:read; visitor: none
+  """The queries over time, with one series for each of the first `top` (1 to 10) values of the dimension; without
+  a dimension only the total."""
+  dnsZoneOverview(zoneUuid: ID!, filter: DnsFilter!, by: DnsDimension, top: Int! = 5): DnsOverview!
+
+  # internal: dnsZoneStats. replaces: GET /dns/zones/{uuid}/metrics/stats. scope: dns:read; visitor: none
+  """The total, the average per second and the processing time."""
+  dnsZoneStats(zoneUuid: ID!, filter: DnsFilter!): DnsStats!
+
+  # internal: dnsZoneDatacenters. replaces: GET /dns/zones/{uuid}/metrics/datacenters. scope: dns:read; visitor: none
+  """The PoPs that answered, most queries first, in pages (pageSize 1 to 50)."""
+  dnsZoneDatacenters(zoneUuid: ID!, filter: DnsFilter!, page: Int! = 1, pageSize: Int! = 10): DnsDatacenterPage!
+
+  # internal: dnsZoneTop. replaces: GET /dns/zones/{uuid}/metrics/top. scope: dns:read; visitor: none
+  """The values of one dimension with the most queries (limit 1 to 200)."""
+  dnsZoneTop(zoneUuid: ID!, filter: DnsFilter!, kind: DnsDimension!, limit: Int! = 10): [DnsTopRow!]!
+
+  # internal: dnsZoneFilterValues. replaces: GET /dns/zones/{uuid}/metrics/top (the lists of Add filter). scope: dns:read
+  """The values of a dimension that start with a text, for the list of Add filter (limit 1 to 200)."""
+  dnsZoneFilterValues(zoneUuid: ID!, filter: DnsFilter!, dimension: DnsDimension!, prefix: String, limit: Int! = 20): [DnsTopRow!]!
+
+  # internal: dnsZoneDownload. replaces: GET /dns/zones/{uuid}/metrics/download (CSV). scope: dns:read; visitor: none
+  """The filtered rows of the log as CSV (limit 1 to 10000). The window takes 7 days at most."""
+  dnsZoneDownload(zoneUuid: ID!, filter: DnsFilter!, limit: Int! = 10000): DnsCsv!
+}
+
+# F6: DDoS traffic capture and statistics (schema/internal/ddos.graphql, same names and arguments).
+# Scope ddos:read. Visitor data: the packets carry source and destination addresses and payloads of the attackers and of
+# the customer's own traffic; both fields are audited ALWAYS (data_access_log, action ddos_capture / ddos_stats) with
+# fail closed, and use the separate visitor budget (120 points/min per organization, a capture costs 60).
+# Ownership: only destinations the organization held with Premium protection in the window (the held windows),
+# floating IP released and reassigned and BYOIP included (suite of three orgs, plan 2.2.8).
+
+enum DdosProtocol { TCP UDP ICMP ICMPV6 OTHER }
+enum DdosAction { PASS DROP }
+enum DdosTcpFlag { SYN ACK FIN RST PSH URG ECE CWR NS }
+"""The bucket of ddosTrafficStats (the REST route took a string). S10 10 s, S30 30 s, M1, M5, M15, H1."""
+enum DdosInterval { S10 S30 M1 M5 M15 H1 }
+
+"""The filters of the capture, field by field. destinationIp is an address or a CIDR of either family (at most 49
+characters). The lists of addresses take 10 entries at most; the lists of ports 1000, each 0 to 65535. The window is at
+most 86400 seconds and limit 1 to 20000 (D28): outside, BAD_USER_INPUT reason window or limit with extensions.maxRows."""
+input DdosCaptureFilter {
+  startTime: Timestamp!
+  endTime: Timestamp!
+  destinationIp: String!
+  includeSrcIps: [String!]
+  excludeSrcIps: [String!]
+  includeSrcPorts: [Int!]
+  excludeSrcPorts: [Int!]
+  includeDstPorts: [Int!]
+  excludeDstPorts: [Int!]
+  minSrcPort: Int
+  maxSrcPort: Int
+  minDstPort: Int
+  maxDstPort: Int
+  includeProtocols: [DdosProtocol!]
+  excludeProtocols: [DdosProtocol!]
+  includeActions: [DdosAction!]
+  excludeActions: [DdosAction!]
+  includeTcpFlags: [DdosTcpFlag!]
+  excludeTcpFlags: [DdosTcpFlag!]
+  minPacketLen: Int
+  maxPacketLen: Int
+  minTtl: Int
+  maxTtl: Int
+  hasPayload: Boolean
+  limit: Int! = 20000
+}
+
+"""One captured packet. tsUs is the time of the packet in Unix microseconds (the nanoseconds are cut, not rounded)."""
+type DdosPacket {
+  tsUs: Count!
+  node: String
+  srcIp: String!
+  dstIp: String!
+  """ISO 3166-1 alpha-2 of srcIp by GeoIP in Go (D28), "" when unknown. Public addition: the REST route had src_country."""
+  srcCountry: String!
+  srcPort: Int!
+  dstPort: Int!
+  protocol: String!
+  mitigationName: String
+  isDrop: Boolean!
+  packetLen: Int!
+  ttl: Int!
+  sampleRate: Int
+  tcpFlags: String
+  icmpType: Int
+  icmpCode: Int
+  payloadLen: Int
+  """Lower case hex of the payload, null or empty when none."""
+  payload: String
+}
+
+"""destinationIps are addresses or CIDRs, at most 1000; empty means every Premium IP and block the organization held in
+the range. The window is at most 604800 seconds and at most 1000 buckets (window seconds over interval seconds)."""
+input DdosStatsFilter {
+  startTime: Timestamp!
+  endTime: Timestamp!
+  destinationIps: [String!]
+  interval: DdosInterval!
+}
+
+type DdosScrubberBucket { ts: Timestamp!, passCount: Count!, dropCount: Count!, passBytes: Count!, dropBytes: Count! }
+type DdosEdgeBucket { ts: Timestamp!, totalCount: Count!, totalBytes: Count! }
+
+"""The scrubber and the edge merged by bucket (merge_traffic_buckets of the REST route, ported to Go):
+dropped = max(total - pass, drop). Public addition: one source for the dashboard, cubecli, the SDKs and the MCP."""
+type DdosTrafficBucket {
+  ts: Timestamp!
+  passCount: Count!
+  droppedCount: Count!
+  totalCount: Count!
+  passBytes: Count!
+  droppedBytes: Count!
+  totalBytes: Count!
+}
+
+type DdosStats {
+  scrubber: [DdosScrubberBucket!]!
+  """null when the flow-analyzer read failed (the scrubbers' figures still answer)."""
+  edge: [DdosEdgeBucket!]
+  """The merged series; same buckets as scrubber."""
+  buckets: [DdosTrafficBucket!]!
+  intervalSeconds: Int!
+}
+
+extend type Query {
+  # internal: ddosTrafficCapture (schema/internal/ddos.graphql, @heavy)
+  # replaces: POST /ddos-mitigation/traffic-capture
+  # scope: ddos:read; visitor: always personal data (addresses, payloads): audited, visitor budget, creator permission for tokens
+  """The packets of one protected destination of the organization. Heavy: one at a time per pod. The response is cut at
+  16 MiB (QUERY_TOO_COMPLEX reason response_size)."""
+  ddosTrafficCapture(filter: DdosCaptureFilter!): [DdosPacket!]!
+
+  # internal: ddosTrafficStats (schema/internal/ddos.graphql)
+  # replaces: POST /ddos-mitigation/traffic-capture/stats
+  # scope: ddos:read; visitor: none (aggregates), still audited as ddos_stats. Heavy when the window is over one day.
+  """The scrubber and edge statistics of the destinations."""
+  ddosTrafficStats(filter: DdosStatsFilter!): DdosStats!
+}
+
+# F6: Object Storage usage and event deliveries (plan 3.2, D32).
+# objectStorageEventDeliveries is the door field 1:1. objectStorageUsage keeps the name of the door field but NOT its
+# arguments: the door field was only the ClickHouse half (since, until, tierUuid). D32 ports costs, free tier,
+# projection, tag and project filters and months to Go, so the public field takes the arguments of the REST route
+# and answers what the route answered (osread). If the parity to the cent with every organization with usage in 3
+# months is not reached, the route stays and this field is not published as a replacement (condition of D32).
+# Scope object_storage:read; no visitor data.
+
+"""The tier a usage row belongs to."""
+type ObjectStorageTierSummary { uuid: ID!, slug: String!, name: String!, media: String! }
+
+type ObjectStorageFreeTierItem {
+  included: Float!
+  """What the organization consumed of the allowance (min(included, used)); null without metrics."""
+  used: Float
+}
+type ObjectStorageFreeTier { storageGbMonth: ObjectStorageFreeTierItem!, egressGb: ObjectStorageFreeTierItem!, requests: ObjectStorageFreeTierItem! }
+
+type ObjectStorageTag { key: String!, value: String! }
+
+"""Quantities are null when the metrics did not answer (metricsAvailable false). cost is in USD with 4 decimals from the
+usage_logs billing wrote; projectedCost extrapolates the current month, and is the cost itself for a past month."""
+type ObjectStorageTierUsage {
+  tier: ObjectStorageTierSummary!
+  storageGibHours: Float
+  storageGibMonth: Float
+  egressBytes: Count
+  cdnBytes: Count
+  classARequests: Count
+  classBRequests: Count
+  classBCdnRequests: Count
+  replicationEgressBytes: Count
+  cost: Float!
+  projectedCost: Float!
+  freeTier: ObjectStorageFreeTier!
+}
+
+type ObjectStorageBucketUsageRow {
+  uuid: ID!
+  name: String!
+  status: String!
+  projectId: ID
+  tierUuid: ID!
+  storageGibHours: Float
+  storageGibMonth: Float
+  egressBytes: Count
+  cdnBytes: Count
+  classARequests: Count
+  classBRequests: Count
+  classBCdnRequests: Count
+  replicationEgressBytes: Count
+  cost: Float!
+  tags: [ObjectStorageTag!]!
+}
+
+"""A month of usage per tier and per bucket (GET /object-storage/usage)."""
+type ObjectStorageUsageReport {
+  """YYYY-MM."""
+  period: String!
+  since: Timestamp!
+  until: Timestamp!
+  metricsAvailable: Boolean!
+  totalCost: Float!
+  projectedCost: Float!
+  tiers: [ObjectStorageTierUsage!]!
+  buckets: [ObjectStorageBucketUsageRow!]!
+  availableMonths: [String!]!
+}
+
+enum DeliveryStatus { SUCCESS FAILED DEAD }
+
+type EventDelivery {
+  tsMs: Count!
+  eventId: String!
+  deliveryId: String!
+  eventType: String!
+  bucketUuid: String!
+  ruleUuid: String!
+  objectKey: String!
+  attempt: Int!
+  status: DeliveryStatus!
+  httpStatus: Int!
+  latencyMs: Int!
+  error: String!
+}
+
+type EventDeliveries {
+  """false when ClickHouse did not answer."""
+  available: Boolean!
+  deliveries: [EventDelivery!]!
+}
+
+extend type Query {
+  # internal: objectStorageUsage (schema/internal/object_storage.graphql; arguments differ, see the header)
+  # replaces: GET /object-storage/usage (annex B row 38; vía L, decision D32)
+  # scope: object_storage:read; visitor: none
+  """A month of Object Storage usage: storage, traffic and requests per tier and per bucket, what it cost, the free
+  allowance used and a projection. period is YYYY-MM (default: the current month); tier is a slug or a uuid; tag is
+  `key` or `key=value`, repeated to require several (AND, at most TAG_FILTERS_MAX of the REST route)."""
+  objectStorageUsage(period: String, projectId: ID, tier: String, tag: [String!]): ObjectStorageUsageReport!
+
+  # internal: objectStorageEventDeliveries (schema/internal/object_storage.graphql, 1:1)
+  # replaces: GET /object-storage/event-destinations/{uuid}/deliveries
+  # scope: object_storage:read; visitor: none
+  """The delivery history of an event destination of the organization (NOT_FOUND otherwise), newest first, at most 90
+  days. status null means every status. limit 1 to 200. before in Unix milliseconds, null means now."""
+  objectStorageEventDeliveries(destinationUuid: ID!, status: DeliveryStatus, limit: Int! = 50, before: Count): EventDeliveries!
+}
+
+# F15: managed databases and the last sample of an Object Storage replication (plan cdn-logs 7 F15, annex B.2, D33).
+# They replace the blocks of the REST routes GET /managed-databases/{uuid} (health, metrics_available, nodes,
+# engine_version) and /metrics, and the block `metrics` of GET /object-storage/replications/{uuid}. Not in the frozen
+# contract of F4 to F6: additive, with the scope of the REST routes (managed_database:read, object_storage:read).
+
+"""A managed database of the caller's organization (scope managed_database:read; another organization's, a deleted one and
+an unknown uuid are all NOT_FOUND). Engines: mysql, postgresql, valkey, clickhouse and kafka. The inventory (plan, endpoint,
+backups, credentials) stays in the REST routes: this type is what REST read from the metrics store."""
+type ManagedDatabase {
+  uuid: ID!
+  projectId: ID!
+  """mysql, postgresql, valkey, clickhouse or kafka."""
+  engine: String!
+  """Provisioning status of the instance, as REST returns it."""
+  status: String!
+  """How many servers it has (1 or 3)."""
+  replicas: Int!
+  """Lowest exact engine version among the active servers ("8.4.13"): the one the running engines reported, else the one in the image of the server. null while no active server has one."""
+  engineVersion: String
+  """false when the metrics store did not answer: `health` is then null and the nodes carry no measurement."""
+  metricsAvailable: Boolean!
+  """What the engine says about itself, from the latest poll of its servers (every 30 s); null while the instance was never polled or the metrics are down. For ClickHouse and Apache Kafka it is the health of the service, never of one server."""
+  health: ManagedDatabaseHealth
+  """The servers that are not deleted, by ordinal. In ClickHouse and Apache Kafka only `ordinal`, `version` and `up` are filled, and `up` is the same for every server: it says whether the service answers, not which server does."""
+  nodes: [ManagedDatabaseNode!]!
+  """
+  Series of the engine of the primary (the first active server), of its server (cpu, memory, disk_read, disk_write, network_receive, network_transmit) and, with three servers, of the cluster (replication_lag_seconds, replication_lag_bytes, quorum; not in ClickHouse and Kafka). `metrics` null is every default series of the engine (the names of GET /managed-databases/{uuid}/metrics); a name the engine does not have is BAD_USER_INPUT, at most 64. The opt-in series disk_space_used, disk_space_total, disk_space_usage, memory_real_used, memory_real_total, memory_real_usage and oom_kills are returned only when asked for. Never from before the instance was created. Units: COUNT_PER_SECOND for the rates, SECONDS, BYTES, BYTES_PER_SECOND, MILLISECONDS, PERCENT, RATIO (up and quorum are 0 to 1) and COUNT.
+  """
+  metrics(range: TimeRange! = H1, metrics: [String!] = null): MetricsResult!
+}
+
+"""The health block of an instance: the primary's values (the service's, in ClickHouse and Kafka). The texts come from the collector and are cut to 500 characters."""
+type ManagedDatabaseHealth {
+  polledAt: Timestamp!
+  up: Boolean!
+  """primary or replica; null in ClickHouse and Kafka."""
+  role: String
+  version: String
+  uptimeS: Count!
+  """In ClickHouse the sum over the servers; null in Kafka."""
+  connections: Count
+  maxConnections: Count
+  threadsRunning: Count!
+  dataBytes: Count
+  latencyMs: Count!
+  """Empty, or tcp, tls, auth, timeout, query, ..., why the engine could not be reached."""
+  errorKind: String!
+  """How many servers the instance has and how many answered; null in ClickHouse and Kafka (nothing says which server is down)."""
+  nodesTotal: Int
+  nodesUp: Int
+  """The latest row of the engine table of a PostgreSQL, Valkey, ClickHouse or Kafka server; null while it has none."""
+  details: ManagedDatabaseDetails
+}
+
+"""Counters of the engine. Each engine fills its own group (the others are null): PostgreSQL the first seven, Valkey from memoryUsed to masterLinkOk, ClickHouse from queriesRunning to memoryResident and Kafka from topics to logBytes. A timestamp is Unix seconds, 0 when the engine never did it."""
+type ManagedDatabaseDetails {
+  idleInTx: Count
+  lockWaiters: Count
+  longestTxS: Count
+  xidAge: Count
+  walArchiveReady: Count
+  slotRetainedBytes: Count
+  lastArchivedTs: Count
+  memoryUsed: Count
+  memoryMax: Count
+  blockedClients: Count
+  keys: Count
+  connectedReplicas: Count
+  rdbChanges: Count
+  rdbLastSaveTs: Count
+  rdbBgsaveOk: Boolean
+  aofWriteOk: Boolean
+  masterLinkOk: Boolean
+  queriesRunning: Count
+  mergesRunning: Count
+  maxPartsPerPartition: Count
+  memoryTracking: Count
+  memoryResident: Count
+  topics: Count
+  partitions: Count
+  groups: Count
+  lagMax: Count
+  lagTotal: Count
+  logBytes: Count
+}
+
+"""One server of the instance."""
+type ManagedDatabaseNode {
+  ordinal: Int!
+  """Provisioning state of the server: pending, provisioning, active, error or deleting. null in ClickHouse and Kafka."""
+  status: String
+  """The exact engine version this server runs ("8.4.13"); null while unknown."""
+  version: String
+  """primary or replica; null while unknown, and in ClickHouse and Kafka."""
+  role: String
+  """Whether the engine answered the last poll; null before the first one."""
+  up: Boolean
+  """ok, lagging, recovering, broken or stopped; null on the primary, while unknown and in ClickHouse and Kafka."""
+  replicationState: String
+  """How far a replica is behind its primary."""
+  lagSeconds: Float
+  lagBytes: Count
+  polledAt: Timestamp
+}
+
+"""The sample of a replication of Object Storage that the last collector run measured (latest_metrics of the replication). Each value is null where the sample had none."""
+type ReplicationMetrics {
+  replicatedBytes24h: Count
+  replicatedObjects24h: Count
+  failedObjects1h: Count
+  queuedObjects: Count
+  queuedBytes: Count
+  lastSampleAt: Timestamp
+  egressBytesMonth: Count
+}
+
+extend type Query {
+  """A managed database of the caller's organization (scope managed_database:read): the blocks health, nodes and metrics_available of GET /managed-databases/{uuid} and the series of /metrics."""
+  managedDatabase(uuid: ID!): ManagedDatabase
+
+  """The last sample of a replication of the caller's organization (scope object_storage:read; NOT_FOUND otherwise): the block `metrics` of GET /object-storage/replications/{uuid}. null when the replication has no target, no sample yet or the metrics are down."""
+  objectStorageReplicationMetrics(uuid: ID!): ReplicationMetrics
+}
