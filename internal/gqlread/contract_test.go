@@ -700,15 +700,23 @@ func TestEventsVarsFilters(t *testing.T) {
 		"ip":      {Zone: "z", ClientIP: "not an ip"},
 		"cursor":  {Zone: "z", Cursor: "garbage"},
 		"country": {Zone: "z", Country: "ESP"},
+		// The REST route wanted letters too (country.isalpha()).
+		"country digits": {Zone: "z", Country: "E1"},
+		"country one":    {Zone: "z", Country: "E"},
 	} {
 		if _, err := EventsVars(p, rules); err == nil {
 			t.Errorf("%s: must be refused", name)
 		}
 	}
+	// Two letters are two characters, as len() of Python counts them.
+	if v, err := EventsVars(EventsParams{Zone: "z", Country: "ñe"}, nil); err != nil || v["filter"].(map[string]any)["country"] != "ÑE" {
+		t.Errorf("two letters: %v %v", v, err)
+	}
 	if v, _ := EventsVars(EventsParams{Zone: "z", Minutes: 1, Limit: 1}, rules); v["filter"] != nil || v["after"] != nil {
 		t.Errorf("no filter, no cursor: %v", v)
 	}
-	// The rule is checked where the REST route checked it: after the address, before the country and the cursor.
+	// Among the checks made here, the rule is where the REST route checked it: after the address, before the country and
+	// the cursor.
 	checked = nil
 	if _, err := EventsVars(EventsParams{Zone: "z", ClientIP: "not an ip", RuleUUID: "cccccccc-1111-4222-8333-444444444444"}, rules); err == nil ||
 		!strings.Contains(err.Error(), "client IP") || len(checked) != 0 {

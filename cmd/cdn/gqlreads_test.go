@@ -185,11 +185,32 @@ func TestEventsSendTheirFilterToGraphQL(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "Rule not found") || len(graphqlRequests(reqs)) != 0 {
 		t.Fatalf("upper case: %v", err)
 	}
-	// Text no rule id can have is not found without a request: it never becomes another path.
+	// Text no rule id can have never becomes another path: it is asked as a uuid no rule has, so the answer is the one
+	// of the REST route, the 404 of the zone when there is no zone and else Rule not found in the account's language.
+	const noRule = "/cdn/zones/z1/rules/00000000-0000-0000-0000-000000000000"
 	for _, bad := range []string{"../waf-rules", "a?b=c", "a b", "a%2Fb"} {
-		_, reqs, err = cmdtest.RunR(t, NewCmd(), gqlResponder(empty, nil), "events", "z1", "--rule", bad)
-		if err == nil || !strings.Contains(err.Error(), "Rule not found") || len(reqs) != 0 {
+		_, reqs, err = cmdtest.RunR(t, NewCmd(), func(r cmdtest.Request) (int, string) {
+			if r.Path == noRule {
+				return http.StatusNotFound, `{"detail":"Regla no encontrada"}`
+			}
+			return http.StatusOK, empty["cdnSecurityEvents"]
+		}, "events", "z1", "--rule", bad)
+		if err == nil || !strings.Contains(err.Error(), "Regla no encontrada") || len(reqs) != 1 || reqs[0].Path != noRule {
 			t.Fatalf("%q: %v %+v", bad, err, reqs)
+		}
+	}
+	_, reqs, err = cmdtest.RunR(t, NewCmd(), func(r cmdtest.Request) (int, string) {
+		return http.StatusNotFound, `{"detail":"CDN zone not found"}`
+	}, "events", "z1", "--rule", "../waf-rules")
+	if err == nil || !strings.Contains(err.Error(), "CDN zone not found") || len(graphqlRequests(reqs)) != 0 {
+		t.Fatalf("no zone: %v %+v", err, reqs)
+	}
+	// Nor does a zone no zone id can be: that is the 404 of the zone, which the REST route answered first, without a
+	// request.
+	for _, bad := range []string{"x/../../../account", "z1?x=1", "z 1", ".."} {
+		_, reqs, err = cmdtest.RunR(t, NewCmd(), gqlResponder(empty, nil), "events", bad, "--rule", rule)
+		if err == nil || !strings.Contains(err.Error(), "CDN zone not found") || len(reqs) != 0 {
+			t.Fatalf("zone %q: %v %+v", bad, err, reqs)
 		}
 	}
 }
@@ -267,4 +288,57 @@ func TestSecurityReadsNameTheWAFRulesAsRESTDidLive(t *testing.T) {
 		delete(want, "visitor_data_visible")
 		restfix.Equal(t, "live security-top", out, want)
 	})
+}
+
+// What REST answered live on 2026-12-15 for the test zone of CubePath whose events come from the managed protections
+// (bot protection in block and log mode, the allowed methods): the rule names of the platform in the events, the
+// readable reasons of the ranking by reason and the protection names of the ranking by rule, none of them the key. The
+// events are the first two of their page (with the cursor of that page) and the ranking is whole. As above, the visitor
+// address and the host are documentation values and the GraphQL answers are those rows with the resolvedRule and
+// displayLabel of the schema; label is the key, as the server gives it for these dimensions.
+const (
+	liveZ1Zone             = "4da09132-ca0f-4216-ae15-d54fc318b305"
+	liveZ1MonitoredREST    = `{"events":[{"timestamp":"2026-12-13T14:58:25.680Z","action":"monitored","reason":"bot_js_score","rule_kind":"system","rule_uuid":null,"rule_name":"Bot protection: browser signals","rule_type":null,"status":501,"client_ip":"2001:db8::118","user_agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36","ja4":"t13d1517h2_8daaf6152771_cb7bf5808d99","bot_score":1,"country":"ES","asn":26141,"asn_org":"CubePath","host":"waf-test.example","method":"GET","path":"/favicon.ico","request_id":"9899516605cec05600059d988198b768","pop":"BCN01-1"},{"timestamp":"2026-12-13T14:57:29.670Z","action":"monitored","reason":"bot_ja4_mismatch","rule_kind":"system","rule_uuid":null,"rule_name":"Bot protection: browser fingerprint mismatch","rule_type":null,"status":200,"client_ip":"2001:db8::118","user_agent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","ja4":"t13d2914h2_723694b0fccc_067a5f92fbdb","bot_score":null,"country":"ES","asn":26141,"asn_org":"CubePath","host":"waf-test.example","method":"GET","path":"/calib/p2.html","request_id":"c29ff51d73476f282e9a2c33a9009ed1","pop":"BCN01-1"}],"next_cursor":"eyJ0IjoxNzk3MTczNzUxMjA3LCJpIjoiMWY0YmE5NDdlYzkyZGYxNDk0YjBmYWIxMTdlNDQxYTkifQ","retention_days":30,"visitor_data_visible":true}`
+	liveZ1MonitoredGraphQL = `{"data":{"cdnSecurityEvents":{"events":[{"timestampMs":1797173905680,"clientIp":"2001:db8::118","country":"ES","asn":26141,"asnOrg":"CubePath","host":"waf-test.example","method":"GET","path":"/favicon.ico","status":501,"userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36","blockReason":"","rule":"","requestId":"9899516605cec05600059d988198b768","pop":"BCN01-1","ja4":"t13d1517h2_8daaf6152771_cb7bf5808d99","wouldRule":"bf_js","wouldReason":"bot_js_score","botScore":1,"resolvedRule":{"kind":"system","uuid":null,"name":"Bot protection: browser signals","type":null}},{"timestampMs":1797173849670,"clientIp":"2001:db8::118","country":"ES","asn":26141,"asnOrg":"CubePath","host":"waf-test.example","method":"GET","path":"/calib/p2.html","status":200,"userAgent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","blockReason":"","rule":"","requestId":"c29ff51d73476f282e9a2c33a9009ed1","pop":"BCN01-1","ja4":"t13d2914h2_723694b0fccc_067a5f92fbdb","wouldRule":"bf_ja4","wouldReason":"bot_ja4_mismatch","botScore":null,"resolvedRule":{"kind":"system","uuid":null,"name":"Bot protection: browser fingerprint mismatch","type":null}}],"nextCursor":{"timestampMs":1797173751207,"requestId":"1f4ba947ec92df1494b0fab117e441a9"},"visitorDataVisible":true}}}`
+	liveZ1BlockedREST      = `{"events":[{"timestamp":"2026-12-09T12:26:06.327Z","action":"blocked","reason":"invalid_method","rule_kind":"system","rule_uuid":null,"rule_name":null,"rule_type":null,"status":405,"client_ip":"2001:db8::118","user_agent":"curl/8.14.1","ja4":"t13d3013h2_1d37bd780c83_8537cf56674e","bot_score":null,"country":"ES","asn":26141,"asn_org":"CubePath","host":"waf-test.example","method":"POST","path":"/index.html","request_id":"acd679da464028850741a213b3bcf926","pop":"BCN01-1"},{"timestamp":"2026-12-09T12:23:23.457Z","action":"blocked","reason":"bot_fake_crawler","rule_kind":"system","rule_uuid":null,"rule_name":"Bot protection: fake search crawler","rule_type":null,"status":403,"client_ip":"2001:db8::118","user_agent":"Mozilla/5.0 AppleWebKit/537.36 (compatible; GPTBot/1.1; +https://openai.com/gptbot)","ja4":"t13d3013h2_1d37bd780c83_8537cf56674e","bot_score":null,"country":"ES","asn":26141,"asn_org":"CubePath","host":"waf-test.example","method":"GET","path":"/","request_id":"96b572fceac4c311ef49ef30051daf4a","pop":"BCN01-1"}],"next_cursor":null,"retention_days":30,"visitor_data_visible":true}`
+	liveZ1BlockedGraphQL   = `{"data":{"cdnSecurityEvents":{"events":[{"timestampMs":1796819166327,"clientIp":"2001:db8::118","country":"ES","asn":26141,"asnOrg":"CubePath","host":"waf-test.example","method":"POST","path":"/index.html","status":405,"userAgent":"curl/8.14.1","blockReason":"invalid_method","rule":"allow_methods","requestId":"acd679da464028850741a213b3bcf926","pop":"BCN01-1","ja4":"t13d3013h2_1d37bd780c83_8537cf56674e","wouldRule":"","wouldReason":"","botScore":null,"resolvedRule":{"kind":"system","uuid":null,"name":null,"type":null}},{"timestampMs":1796819003457,"clientIp":"2001:db8::118","country":"ES","asn":26141,"asnOrg":"CubePath","host":"waf-test.example","method":"GET","path":"/","status":403,"userAgent":"Mozilla/5.0 AppleWebKit/537.36 (compatible; GPTBot/1.1; +https://openai.com/gptbot)","blockReason":"bot_fake_crawler","rule":"bf_fake","requestId":"96b572fceac4c311ef49ef30051daf4a","pop":"BCN01-1","ja4":"t13d3013h2_1d37bd780c83_8537cf56674e","wouldRule":"","wouldReason":"","botScore":null,"resolvedRule":{"kind":"system","uuid":null,"name":"Bot protection: fake search crawler","type":null}}],"nextCursor":null,"visitorDataVisible":true}}}`
+	liveZ1TopReasonREST    = `{"zone_uuid":"4da09132-ca0f-4216-ae15-d54fc318b305","domain":"waf-test.example","period_minutes":10080,"by":"reason","retention_days":30,"visitor_data_visible":true,"data":[{"key":"bot_js_score","label":"Browser signals scored low","events":6171,"blocked":38,"challenged":0,"monitored":6133,"rate_limited":0},{"key":"bot_tool_ua","label":"bot_tool_ua","events":396,"blocked":26,"challenged":0,"monitored":370,"rate_limited":0},{"key":"bot_no_score","label":"No browser signals after several pages","events":310,"blocked":0,"challenged":0,"monitored":310,"rate_limited":0},{"key":"bot_no_client_hints","label":"bot_no_client_hints","events":79,"blocked":9,"challenged":0,"monitored":70,"rate_limited":0},{"key":"js_challenge","label":"js_challenge","events":23,"blocked":0,"challenged":23,"monitored":0,"rate_limited":0},{"key":"bot_no_accept_language","label":"bot_no_accept_language","events":20,"blocked":20,"challenged":0,"monitored":0,"rate_limited":0},{"key":"bot_fake_crawler","label":"bot_fake_crawler","events":5,"blocked":3,"challenged":0,"monitored":2,"rate_limited":0},{"key":"bot_ja4_mismatch","label":"Browser fingerprint does not match its User-Agent","events":3,"blocked":0,"challenged":0,"monitored":3,"rate_limited":0},{"key":"invalid_method","label":"invalid_method","events":3,"blocked":3,"challenged":0,"monitored":0,"rate_limited":0}]}`
+	liveZ1TopReasonGraphQL = `{"data":{"cdnSecurityTop":[{"key":"bot_js_score","label":"bot_js_score","displayLabel":"Browser signals scored low","events":6171,"blocked":38,"challenged":0,"monitored":6133,"rateLimited":0},{"key":"bot_tool_ua","label":"bot_tool_ua","displayLabel":"bot_tool_ua","events":396,"blocked":26,"challenged":0,"monitored":370,"rateLimited":0},{"key":"bot_no_score","label":"bot_no_score","displayLabel":"No browser signals after several pages","events":310,"blocked":0,"challenged":0,"monitored":310,"rateLimited":0},{"key":"bot_no_client_hints","label":"bot_no_client_hints","displayLabel":"bot_no_client_hints","events":79,"blocked":9,"challenged":0,"monitored":70,"rateLimited":0},{"key":"js_challenge","label":"js_challenge","displayLabel":"js_challenge","events":23,"blocked":0,"challenged":23,"monitored":0,"rateLimited":0},{"key":"bot_no_accept_language","label":"bot_no_accept_language","displayLabel":"bot_no_accept_language","events":20,"blocked":20,"challenged":0,"monitored":0,"rateLimited":0},{"key":"bot_fake_crawler","label":"bot_fake_crawler","displayLabel":"bot_fake_crawler","events":5,"blocked":3,"challenged":0,"monitored":2,"rateLimited":0},{"key":"bot_ja4_mismatch","label":"bot_ja4_mismatch","displayLabel":"Browser fingerprint does not match its User-Agent","events":3,"blocked":0,"challenged":0,"monitored":3,"rateLimited":0},{"key":"invalid_method","label":"invalid_method","displayLabel":"invalid_method","events":3,"blocked":3,"challenged":0,"monitored":0,"rateLimited":0}]}}`
+	liveZ1TopRuleREST      = `{"zone_uuid":"4da09132-ca0f-4216-ae15-d54fc318b305","domain":"waf-test.example","period_minutes":10080,"by":"rule","retention_days":30,"visitor_data_visible":true,"data":[{"key":"bf_js","label":"Bot protection: browser signals","events":6171,"blocked":38,"challenged":0,"monitored":6133,"rate_limited":0},{"key":"bf_tool","label":"Bot protection: known scripting tool","events":408,"blocked":26,"challenged":12,"monitored":370,"rate_limited":0},{"key":"bf_nojs","label":"Bot protection: no browser signals","events":312,"blocked":0,"challenged":2,"monitored":310,"rate_limited":0},{"key":"bf_chr","label":"Bot protection: browser without client hints","events":81,"blocked":9,"challenged":2,"monitored":70,"rate_limited":0},{"key":"bf_nav","label":"Bot protection: browser without Accept-Language","events":20,"blocked":20,"challenged":0,"monitored":0,"rate_limited":0},{"key":"bf_ja4","label":"Bot protection: browser fingerprint mismatch","events":8,"blocked":0,"challenged":5,"monitored":3,"rate_limited":0},{"key":"bf_fake","label":"Bot protection: fake search crawler","events":7,"blocked":3,"challenged":2,"monitored":2,"rate_limited":0},{"key":"allow_methods","label":"allow_methods","events":3,"blocked":3,"challenged":0,"monitored":0,"rate_limited":0}]}`
+	liveZ1TopRuleGraphQL   = `{"data":{"cdnSecurityTop":[{"key":"bf_js","label":"bf_js","displayLabel":"Bot protection: browser signals","events":6171,"blocked":38,"challenged":0,"monitored":6133,"rateLimited":0},{"key":"bf_tool","label":"bf_tool","displayLabel":"Bot protection: known scripting tool","events":408,"blocked":26,"challenged":12,"monitored":370,"rateLimited":0},{"key":"bf_nojs","label":"bf_nojs","displayLabel":"Bot protection: no browser signals","events":312,"blocked":0,"challenged":2,"monitored":310,"rateLimited":0},{"key":"bf_chr","label":"bf_chr","displayLabel":"Bot protection: browser without client hints","events":81,"blocked":9,"challenged":2,"monitored":70,"rateLimited":0},{"key":"bf_nav","label":"bf_nav","displayLabel":"Bot protection: browser without Accept-Language","events":20,"blocked":20,"challenged":0,"monitored":0,"rateLimited":0},{"key":"bf_ja4","label":"bf_ja4","displayLabel":"Bot protection: browser fingerprint mismatch","events":8,"blocked":0,"challenged":5,"monitored":3,"rateLimited":0},{"key":"bf_fake","label":"bf_fake","displayLabel":"Bot protection: fake search crawler","events":7,"blocked":3,"challenged":2,"monitored":2,"rateLimited":0},{"key":"allow_methods","label":"allow_methods","displayLabel":"allow_methods","events":3,"blocked":3,"challenged":0,"monitored":0,"rateLimited":0}]}}`
+)
+
+func TestSecurityReadsNameTheManagedProtectionsAsRESTDidLive(t *testing.T) {
+	events := func(t *testing.T, rest, gql string, args ...string) {
+		t.Helper()
+		out, reqs, err := cmdtest.RunR(t, NewCmd(), gqlResponder(map[string]string{"cdnSecurityEvents": gql}, nil),
+			append([]string{"events", liveZ1Zone, "--minutes", "10080", "--json"}, args...)...)
+		if err != nil || len(reqs) != 1 {
+			t.Fatalf("%v %+v", err, reqs)
+		}
+		page := liveJSON(t, rest)
+		restfix.Equal(t, "live events", out, map[string]any{"events": page["events"], "next_cursor": page["next_cursor"]})
+	}
+	// Monitored: the reason and the rule are what the protection would have done (wouldReason, the would rule).
+	t.Run("events --action monitored", func(t *testing.T) {
+		events(t, liveZ1MonitoredREST, liveZ1MonitoredGraphQL, "--action", "monitored")
+	})
+	// A protection with a name, and one without (allow_methods: system, rule_name null).
+	t.Run("events", func(t *testing.T) { events(t, liveZ1BlockedREST, liveZ1BlockedGraphQL) })
+	for _, c := range []struct{ by, rest, gql string }{
+		{"reason", liveZ1TopReasonREST, liveZ1TopReasonGraphQL},
+		{"rule", liveZ1TopRuleREST, liveZ1TopRuleGraphQL},
+	} {
+		t.Run("security-top --by "+c.by, func(t *testing.T) {
+			out, reqs, err := cmdtest.RunR(t, NewCmd(), gqlResponder(map[string]string{"cdnSecurityTop": c.gql}, nil),
+				"security-top", liveZ1Zone, "--by", c.by, "--minutes", "10080", "--limit", "20", "--json")
+			if err != nil || len(reqs) != 1 {
+				t.Fatalf("%v %+v", err, reqs)
+			}
+			want := liveJSON(t, c.rest)
+			delete(want, "domain")
+			delete(want, "visitor_data_visible")
+			restfix.Equal(t, "live security-top --by "+c.by, out, want)
+		})
+	}
 }

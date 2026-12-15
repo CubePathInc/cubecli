@@ -63,10 +63,23 @@ end to end with `--json`. They pass with these differences, which are fields Gra
 - `cdn events --rule <uuid>`: the filter is the four matcher names the edge can give the rule (`ruleNames`). GraphQL does
   not check that the uuid is a rule of the zone, and the REST route answered 404 `Rule not found` when it was not. So the
   command reads that one rule once, before the first page, with `GET /cdn/zones/{z}/rules/{uuid}` (which answers for a rule
-  of any type, the WAF ones too), and a 404 there stops it before any GraphQL read. The uuid must match the stored one as
-  written, as the REST route compared it; text no rule id can have (anything but letters, digits and `-`) is `Rule not
-  found` without a request. Those two cases print the English text; the 404 of the API comes in the language of the
-  account, as the REST route's did.
+  of any type, the WAF ones too, and checks the zone first as the REST route did), and a 404 there stops it before any
+  GraphQL read. Neither argument becomes another path: a zone no zone id can be (anything but letters, digits and `-`) is
+  the 404 of the zone, `CDN zone not found`, without a request (the REST route never translated that text), and rule text
+  no rule id can have is asked as the nil uuid, which no rule has, so the API answers what the REST route did (the 404 of
+  the zone, else `Rule not found`). The uuid must match the stored one as written, as the REST route compared it; a
+  spelling the database matches otherwise (upper case) prints the English `Rule not found`. The other 404s come from the
+  API in the language of the account, as the REST route's did.
+- `cdn events`, which error comes first when two things are wrong. The REST route checked the zone, then `minutes`,
+  `limit` and `action`, the visitor permission of `client_ip`, its syntax, the rule, the country and the cursor. The
+  command checks the flags it can before any request (`--minutes`, `--limit`, `--action`, the syntax of `--client-ip`,
+  `--country`, `--cursor`, and with `--rule` the text of the zone and of the rule), reads the rule of `--rule` in the
+  place of the REST check, and the server checks the zone and the visitor permission when it reads the events. With one
+  thing wrong the same check refuses the command. With two the first error can differ: a wrong flag is reported before a
+  zone that does not exist (REST: the zone; with `--rule` the zone is checked with the rule, after `--minutes`,
+  `--limit`, `--action` and `--client-ip` only), and a member without `cdn_visitors:view` who passes `--client-ip` gets
+  a wrong `--client-ip` or a `--rule` that is not a rule of the zone reported before the missing permission (REST: `403`
+  for the permission first).
 - `cdn security-top`: `label` is `displayLabel` of the row, the label the REST route gave: `by=rule` the name of the rule
   (the key when it has none: `allow_methods`, `waf`, a rule deleted since or a short name two rules share), `by=reason` the
   readable text of the four reasons that have one, the key or the organization (ASN) otherwise. No rules are read.

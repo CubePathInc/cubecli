@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/CubePathInc/cubecli/internal/api"
 )
@@ -56,9 +57,11 @@ const (
 // did. The client derives only the action and the reason, as the REST route did with action_for_reason.
 
 var (
-	rateLimitReasons  = map[string]bool{"rate_limit": true, "connection_limit": true, "bandwidth_limit": true}
-	requestIDPattern  = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
-	ruleIDPattern     = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+	rateLimitReasons = map[string]bool{"rate_limit": true, "connection_limit": true, "bandwidth_limit": true}
+	requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
+	// idPattern is what a zone or rule uuid can be written as; anything else is no zone or rule, and must not become
+	// another path.
+	idPattern         = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 	securityActions   = map[string]bool{"blocked": true, "challenged": true, "rate_limited": true, "monitored": true}
 	securityTopByEnum = map[string]string{"reason": "REASON", "rule": "RULE", "ip": "IP", "asn": "ASN", "country": "COUNTRY",
 		"path": "PATH", "user_agent": "USER_AGENT", "pop": "POP", "ja4": "JA4"}
@@ -72,17 +75,26 @@ func MatcherNames(ruleUUID string) []string {
 	return []string{short, long, short + "_blk", long + "_blk"}
 }
 
-// CheckRule fails with the 404 of the REST route ("Rule not found") when the zone has no rule with this uuid. The REST
+// noRuleUUID is a uuid no rule has (rules get random ones, never the nil uuid).
+const noRuleUUID = "00000000-0000-0000-0000-000000000000"
+
+// CheckRule fails with the 404s of the REST route when the zone has no rule with this uuid: "CDN zone not found" when
+// there is no such zone, "Rule not found" (in the language of the account) when the zone has no such rule. The REST
 // route looked the uuid up among all the rules of the zone before it filtered by the matcher names; GraphQL takes the
-// names and looks nothing up, so the command reads that one rule with GET /cdn/zones/{zone}/rules/{uuid}, which answers
-// for a rule of any type (the WAF ones too) and 404 for one of another zone or deleted.
+// names and looks nothing up, so the command reads that one rule with GET /cdn/zones/{zone}/rules/{uuid}. That route
+// checks the zone first, as the REST route did, and answers for a rule of any type (the WAF ones too) and 404 for one
+// of another zone or deleted.
 func CheckRule(c *api.Client, zone, ruleUUID string) error {
-	notFound := &api.APIError{StatusCode: 404, Detail: "Rule not found"}
-	if !ruleIDPattern.MatchString(ruleUUID) {
-		// No rule of a zone has such an id, and it must not become another path.
-		return notFound
+	if !idPattern.MatchString(zone) {
+		// No zone has such an id. The text of the REST route, which never translated it.
+		return &api.APIError{StatusCode: 404, Detail: "CDN zone not found"}
 	}
-	raw, err := c.Get(fmt.Sprintf("/cdn/zones/%s/rules/%s", zone, ruleUUID))
+	asked := ruleUUID
+	if !idPattern.MatchString(ruleUUID) {
+		// No rule has such an id either. Asked as one no rule has, the route still answers the 404 of the zone first.
+		asked = noRuleUUID
+	}
+	raw, err := c.Get(fmt.Sprintf("/cdn/zones/%s/rules/%s", zone, asked))
 	if err != nil {
 		return err
 	}
@@ -94,7 +106,7 @@ func CheckRule(c *api.Client, zone, ruleUUID string) error {
 	}
 	if rule.UUID != ruleUUID {
 		// The REST route compared the uuid as written; another spelling the database matches is not the rule.
-		return notFound
+		return &api.APIError{StatusCode: 404, Detail: "Rule not found"}
 	}
 	return nil
 }
@@ -159,6 +171,18 @@ func DecodeCursor(cursor string) (int64, string, error) {
 	return *c.T, *c.I, nil
 }
 
+// twoLetters is the country check of the REST route: len(country) == 2 and country.isalpha() (two characters, letters).
+func twoLetters(v string) bool {
+	n := 0
+	for _, r := range v {
+		if !unicode.IsLetter(r) {
+			return false
+		}
+		n++
+	}
+	return n == 2
+}
+
 // normalizeClientIP is the address as the log writes it (an IPv4 mapped in IPv6 is the IPv4).
 func normalizeClientIP(v string) (string, error) {
 	addr, err := netip.ParseAddr(strings.TrimSpace(v))
@@ -168,9 +192,11 @@ func normalizeClientIP(v string) (string, error) {
 	return addr.Unmap().String(), nil
 }
 
-// EventsVars builds the variables of one page of events and checks what the REST route checked, in its order.
-// ruleExists checks that the rule of --rule is a rule of the zone (CheckRule); nil leaves that check out (the pages
-// after the first one).
+// EventsVars builds the variables of one page of events and checks what the REST route checked. The order is the
+// route's for what is checked here (action, client IP, rule, country, cursor); the zone and the visitor permission,
+// which the route checked first, are checked by the server after all of these (docs/graphql-reads.md). ruleExists
+// checks that the rule of --rule is a rule of the zone (CheckRule); nil leaves that check out (the pages after the
+// first one).
 func EventsVars(p EventsParams, ruleExists func(ruleUUID string) error) (map[string]any, error) {
 	if !securityActions[p.Action] && p.Action != "" {
 		return nil, badInput("action must be blocked, rate_limited, challenged or monitored")
@@ -202,8 +228,8 @@ func EventsVars(p EventsParams, ruleExists func(ruleUUID string) error) (map[str
 		filter["ruleNames"] = MatcherNames(p.RuleUUID)
 	}
 	if p.Country != "" {
-		if len(p.Country) != 2 {
-			return nil, badInput("country must be a two letter code")
+		if !twoLetters(p.Country) {
+			return nil, badInput("country must be a two-letter country code")
 		}
 		filter["country"] = strings.ToUpper(p.Country)
 	}
