@@ -22,7 +22,8 @@ Supported agents: claude (Claude Code), codex, gemini (Gemini CLI), cursor,
 vscode. Without --agent, every agent found on this machine is used.
 
 cubecli only registers the server URL. Each agent then asks you to approve the
-access in the browser, where you choose the organization and permissions.
+access in the browser, where you choose the organizations (one or several) and
+permissions. Connections that cover several organizations are read only.
 Disconnect it any time at https://my.cubepath.com/account/connections.`,
 	}
 	mcpCmd.AddCommand(newInstallCmd(), newStatusCmd(), newUninstallCmd())
