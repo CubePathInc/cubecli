@@ -2,6 +2,7 @@ package firewall
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/CubePathInc/cubecli/internal/cmdtest"
@@ -56,6 +57,36 @@ func TestUpdateOnlyReplacesRulesWhenGiven(t *testing.T) {
 	b := cmdtest.Last(reqs).Obj()
 	if _, ok := b["rules"]; ok || b["enabled"] != false {
 		t.Fatalf("body %v", b)
+	}
+}
+
+func TestCloneSendsOnlyTheGivenFlags(t *testing.T) {
+	respond := func(m, p string) (int, string) {
+		return 201, `{"id":16,"project_id":12,"name":"web","rules":[],"enabled":true,"vps_count":0}`
+	}
+	out, reqs, err := cmdtest.Run(t, NewCmd(), respond, "group", "clone", "15", "--project", "12", "--name", "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := cmdtest.Last(reqs)
+	b := r.Obj()
+	if r.Method != http.MethodPost || r.Path != "/firewall/groups/15/clone" || len(b) != 2 || b["project_id"] != 12.0 || b["name"] != "web" {
+		t.Fatalf("got %s %s %v", r.Method, r.Path, b)
+	}
+	if !strings.Contains(out, "16") {
+		t.Fatalf("output does not show the new group: %s", out)
+	}
+
+	_, reqs, err = cmdtest.Run(t, NewCmd(), respond, "group", "clone", "15")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, ok := cmdtest.Last(reqs).Body.(map[string]interface{}); !ok || len(b) != 0 {
+		t.Fatalf("body %v, want {}", cmdtest.Last(reqs).Body)
+	}
+
+	if _, _, err := cmdtest.Run(t, NewCmd(), respond, "group", "clone", "15", "--project", "0"); err == nil {
+		t.Fatal("want an error for --project 0")
 	}
 }
 

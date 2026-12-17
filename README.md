@@ -290,6 +290,7 @@ cubecli baremetal deploy -p 1 -l Barcelona -m <model> --hostname srv1 --password
 | `cubecli network bgp-peer list\|create\|update\|delete` | BGP sessions (dynamic routes) |
 | `cubecli network move-project <id>` | Move a network to another project |
 | `cubecli firewall group list\|show\|create\|update\|delete` | VPS firewall groups |
+| `cubecli firewall group clone <id> --project <id>` | Copy a group, with its rules, into another project |
 | `cubecli firewall assign <vps_id> --group <id>` | Set the firewall groups of a VPS |
 | `cubecli nat-gateway plans\|list\|show\|create\|update\|delete\|resize\|move\|protection` | NAT gateways |
 | `cubecli floating-ip list\|acquire\|release` | Floating IP management |

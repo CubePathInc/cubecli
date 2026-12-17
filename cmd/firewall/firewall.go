@@ -30,7 +30,7 @@ inbound traffic.`,
 		Use:   "group",
 		Short: "Manage firewall groups",
 	}
-	groupCmd.AddCommand(listCmd(), showCmd(), createCmd(), updateCmd(), deleteCmd())
+	groupCmd.AddCommand(listCmd(), showCmd(), createCmd(), updateCmd(), cloneCmd(), deleteCmd())
 
 	fwCmd.AddCommand(groupCmd, assignCmd())
 	return fwCmd
@@ -318,6 +318,69 @@ func updateCmd() *cobra.Command {
 	cmd.Flags().StringP("name", "n", "", "New name")
 	cmd.Flags().Bool("enabled", true, "Enable or disable the group (--enabled=false)")
 	addRuleFlags(cmd)
+	return cmd
+}
+
+// --- clone ---
+
+func cloneCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "clone <group_id>",
+		Short: "Copy a firewall group, with its rules, into the same or another project",
+		Long: `Copy a firewall group, with its rules and enabled flag, into a project of
+the same organization. The copy is not assigned to any server. A VPS or Bare
+Metal server only uses groups of its own project, so cloning is how a group is
+reused in another project.
+
+Without --project the copy stays in the project of the source group. Without
+--name it keeps the source name in another project when it is free there, and
+otherwise gets " (copy)" added.`,
+		Example: `  cubecli firewall group clone 15
+  cubecli firewall group clone 15 --project 12
+  cubecli firewall group clone 15 --project 12 --name "web staging"`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			id, err := strconv.Atoi(args[0])
+			if err != nil {
+				return fmt.Errorf("invalid group_id: %s", args[0])
+			}
+
+			body := map[string]interface{}{}
+			if cmd.Flags().Changed("project") {
+				v, _ := cmd.Flags().GetInt("project")
+				if v <= 0 {
+					return fmt.Errorf("invalid --project: %d", v)
+				}
+				body["project_id"] = v
+			}
+			if cmd.Flags().Changed("name") {
+				v, _ := cmd.Flags().GetString("name")
+				body["name"] = v
+			}
+
+			client := cmdutil.GetClient(cmd)
+			s := output.NewSpinner("Cloning firewall group...")
+			s.Start()
+			resp, err := client.Post(fmt.Sprintf("/firewall/groups/%d/clone", id), body)
+			s.Stop()
+			if err != nil {
+				return err
+			}
+
+			if cmdutil.IsJSON(cmd) {
+				return output.PrintJSON(json.RawMessage(resp))
+			}
+			var g group
+			if err := json.Unmarshal(resp, &g); err != nil {
+				return fmt.Errorf("failed to parse response: %w", err)
+			}
+			renderGroup("Firewall Group Cloned", g)
+			output.PrintSuccess("Firewall group cloned successfully")
+			return nil
+		},
+	}
+	cmd.Flags().IntP("project", "p", 0, "Destination project ID (default: the project of the source group)")
+	cmd.Flags().StringP("name", "n", "", `Name of the copy (default: the source name, or "<name> (copy)")`)
 	return cmd
 }
 
