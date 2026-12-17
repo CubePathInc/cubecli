@@ -23,8 +23,8 @@ vscode. Without --agent, every agent found on this machine is used.
 
 cubecli only registers the server URL. Each agent then asks you to approve the
 access in the browser, where you choose the organizations (one or several) and
-permissions. Connections that cover several organizations are read only.
-Disconnect it any time at https://my.cubepath.com/account/connections.`,
+permissions. With several organizations the write permissions are ticked by
+hand and apply to the organization each request names. Disconnect it any time at https://my.cubepath.com/account/connections.`,
 	}
 	mcpCmd.AddCommand(newInstallCmd(), newStatusCmd(), newUninstallCmd())
 	return mcpCmd

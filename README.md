@@ -130,9 +130,10 @@ cubecli mcp uninstall
 
 Only the server URL is written to each agent's configuration. The first time
 an agent connects, it opens your browser to approve the access, where you
-choose the organizations (one or several) and the permissions. Connections
-that cover several organizations are read only. Disconnect agents at any time
-at https://my.cubepath.com/account/connections.
+choose the organizations (one or several) and the permissions. With several
+organizations the write permissions are ticked by hand and apply to the
+organization each request names. Disconnect agents at any time at
+https://my.cubepath.com/account/connections.
 
 ## Profiles (multiple accounts and organizations)
 
