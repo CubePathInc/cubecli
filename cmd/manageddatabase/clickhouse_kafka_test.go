@@ -141,6 +141,19 @@ func TestCreateAndUpdateAllowedLists(t *testing.T) {
 	if len(b) != 2 {
 		t.Fatalf("both fields expected, got %v", b)
 	}
+	// Empty typed networks next to lists drops the typed part and keeps the lists.
+	_, reqs, err = cmdtest.Run(t, NewCmd(), nil, "update", "md-1", "--allowed-cidrs", "", "--allowed-lists", "l1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b = cmdtest.Last(reqs).Obj()
+	if v, has := b["allowed_cidrs"]; !has || v != nil || b["allowed_cidr_lists"] == nil {
+		t.Fatalf("want typed cleared and lists kept, got %v", b)
+	}
+	// Clearing both parts this way would open the database: refused.
+	if _, reqs, err := cmdtest.Run(t, NewCmd(), nil, "update", "md-1", "--allowed-cidrs", "", "--allowed-lists", ""); err == nil || len(reqs) != 0 {
+		t.Fatalf("want error, got %v", err)
+	}
 }
 
 func TestShowAllowedLists(t *testing.T) {

@@ -580,8 +580,12 @@ keeps the networks. A list in use cannot be emptied or deleted.`,
 			case anyAddress:
 				body["allowed_cidrs"] = nil
 				body["allowed_cidr_lists"] = nil
-			case cmd.Flags().Changed("allowed-cidrs") && !listsChanged:
-				return fmt.Errorf("--allowed-cidrs needs at least one network; use --any-address to allow every address")
+			case cmd.Flags().Changed("allowed-cidrs"):
+				if len(lists) == 0 {
+					return fmt.Errorf("--allowed-cidrs needs at least one network; use --any-address to allow every address")
+				}
+				// Empty typed networks next to lists: drop the typed part, keep the lists.
+				body["allowed_cidrs"] = nil
 			}
 			if !anyAddress {
 				switch {
