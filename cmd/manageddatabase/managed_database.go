@@ -221,6 +221,8 @@ type detail struct {
 		LocationName string `json:"location_name"`
 	} `json:"location"`
 	AllowedCIDRs        []string       `json:"allowed_cidrs"`
+	AllowedCIDRLists    []string       `json:"allowed_cidr_lists"`
+	AllowedEffective    []string       `json:"allowed_cidrs_effective"`
 	RestoreReport       *restoreReport `json:"restore_report"`
 	BackupHourUTC       *int           `json:"backup_hour_utc"`
 	BackupRetentionDays int            `json:"backup_retention_days"`
@@ -401,10 +403,20 @@ func showCmd() *cobra.Command {
 			info.AddRow("Protected", cmdutil.YesNo(md.Protected))
 			info.AddRow("Updated", md.UpdatedAt)
 			info.AddRow("Health", md.healthSummary())
-			if md.AllowedCIDRs != nil {
-				info.AddRow("Allowed networks", strings.Join(md.AllowedCIDRs, ", "))
-			} else {
+			if md.AllowedEffective == nil && md.AllowedCIDRs == nil && len(md.AllowedCIDRLists) == 0 {
 				info.AddRow("Allowed networks", "any address")
+			} else {
+				typed := "none"
+				if len(md.AllowedCIDRs) > 0 {
+					typed = strings.Join(md.AllowedCIDRs, ", ")
+				}
+				info.AddRow("Allowed networks", typed)
+				if len(md.AllowedCIDRLists) > 0 {
+					info.AddRow("Allowed lists", strings.Join(md.AllowedCIDRLists, ", "))
+				}
+				if md.AllowedEffective != nil {
+					info.AddRow("Allowed (effective)", strings.Join(md.AllowedEffective, ", "))
+				}
 			}
 			info.Render()
 
@@ -440,7 +452,10 @@ availability database (3 nodes in different hypervisors, automatic failover,
 a read endpoint); each node is billed at the price of the plan, and the plan
 must allow it (see Max Replicas in 'managed-database plans'). --allowed-cidrs
 limits the networks that can connect (up to 32, public addresses only);
-without it the database accepts connections from any address. Backups are always on: pick the hour
+--allowed-lists adds your Managed Lists of IPs (list UUIDs, up to 10) to that
+limit: the allowed networks are the union of both, up to 32 in total, and
+editing a list updates the database. Without either the database accepts
+connections from any address. Backups are always on: pick the hour
 (UTC, 0-23) of the daily backup with --backup-hour (an hour is chosen for you
 if omitted) and how many days they are kept with --backup-retention (1-30, 1-25 in ClickHouse and Apache Kafka).`,
 		Example: `  cubecli mdb create --name app-db --engine mysql --version 9.7 --plan <plan_uuid> --project 12
@@ -448,7 +463,8 @@ if omitted) and how many days they are kept with --backup-retention (1-30, 1-25 
   cubecli mdb create --name app-db --engine mysql --version 9.7 --plan <plan_uuid> --project 12 --replicas 3
   cubecli mdb create --name app-pg --engine postgresql --version 18 --plan <plan_uuid> --project 12
   cubecli mdb create --name app-cache --engine valkey --version 8.1 --plan <plan_uuid> --project 12
-  cubecli mdb create --name app-db --engine mysql --version 9.7 --plan <plan_uuid> --project 12 --allowed-cidrs 203.0.113.0/24,198.51.100.7/32`,
+  cubecli mdb create --name app-db --engine mysql --version 9.7 --plan <plan_uuid> --project 12 --allowed-cidrs 203.0.113.0/24,198.51.100.7/32
+  cubecli mdb create --name app-db --engine mysql --version 9.7 --plan <plan_uuid> --project 12 --allowed-lists <list_uuid>`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := cmdutil.GetClient(cmd)
 
@@ -477,6 +493,9 @@ if omitted) and how many days they are kept with --backup-retention (1-30, 1-25 
 			}
 			if cidrs, _ := cmd.Flags().GetStringSlice("allowed-cidrs"); len(cidrs) > 0 {
 				body["allowed_cidrs"] = cidrs
+			}
+			if lists, _ := cmd.Flags().GetStringSlice("allowed-lists"); len(lists) > 0 {
+				body["allowed_cidr_lists"] = lists
 			}
 
 			s := output.NewSpinner("Creating managed database...")
@@ -511,6 +530,7 @@ if omitted) and how many days they are kept with --backup-retention (1-30, 1-25 
 	cmd.Flags().Int("replicas", 1, "Number of nodes: 1, or 3 for high availability with automatic failover")
 	cmd.Flags().String("topology", "", "Topology (defaults per engine)")
 	cmd.Flags().StringSlice("allowed-cidrs", nil, "Networks allowed to connect, separated by commas (default: any address)")
+	cmd.Flags().StringSlice("allowed-lists", nil, "UUIDs of Managed Lists of IPs whose entries are allowed to connect, separated by commas")
 	addBackupFlags(cmd, "Hour (UTC, 0-23) of the daily backup (default: chosen for you)", "Days the backups are kept (1-30, 1-25 in ClickHouse and Apache Kafka, default 7)")
 	_ = cmd.MarkFlagRequired("name")
 	_ = cmd.MarkFlagRequired("engine")
@@ -528,7 +548,10 @@ func updateCmd() *cobra.Command {
 		Short: "Update a managed database's name, label, allowed networks or backup hour and retention",
 		Long: `Update a managed database. --allowed-cidrs replaces the networks allowed to
 connect (up to 32, public addresses only); --any-address removes the limit so
-every address can connect again.`,
+every address can connect again, which also detaches the lists. --allowed-lists
+replaces the Managed Lists (list UUIDs, up to 10) whose entries are allowed to
+connect, on top of --allowed-cidrs; --allowed-lists "" detaches the lists and
+keeps the networks. A list in use cannot be emptied or deleted.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := cmdutil.GetClient(cmd)
@@ -547,18 +570,29 @@ every address can connect again.`,
 			}
 			cidrs, _ := cmd.Flags().GetStringSlice("allowed-cidrs")
 			anyAddress, _ := cmd.Flags().GetBool("any-address")
+			lists, _ := cmd.Flags().GetStringSlice("allowed-lists")
+			listsChanged := cmd.Flags().Changed("allowed-lists")
 			switch {
-			case len(cidrs) > 0 && anyAddress:
-				return fmt.Errorf("--allowed-cidrs and --any-address cannot go together")
+			case (len(cidrs) > 0 || len(lists) > 0) && anyAddress:
+				return fmt.Errorf("--allowed-cidrs and --allowed-lists cannot go together with --any-address")
 			case len(cidrs) > 0:
 				body["allowed_cidrs"] = cidrs
 			case anyAddress:
 				body["allowed_cidrs"] = nil
-			case cmd.Flags().Changed("allowed-cidrs"):
+				body["allowed_cidr_lists"] = nil
+			case cmd.Flags().Changed("allowed-cidrs") && !listsChanged:
 				return fmt.Errorf("--allowed-cidrs needs at least one network; use --any-address to allow every address")
 			}
+			if !anyAddress {
+				switch {
+				case len(lists) > 0:
+					body["allowed_cidr_lists"] = lists
+				case listsChanged:
+					body["allowed_cidr_lists"] = nil
+				}
+			}
 			if len(body) == 0 {
-				return fmt.Errorf("at least one of --name, --label, --allowed-cidrs, --any-address, --backup-hour or --backup-retention must be specified")
+				return fmt.Errorf("at least one of --name, --label, --allowed-cidrs, --allowed-lists, --any-address, --backup-hour or --backup-retention must be specified")
 			}
 
 			s := output.NewSpinner("Updating managed database...")
@@ -579,6 +613,7 @@ every address can connect again.`,
 	cmd.Flags().StringP("name", "n", "", "New name")
 	cmd.Flags().String("label", "", "New label")
 	cmd.Flags().StringSlice("allowed-cidrs", nil, "Networks allowed to connect, separated by commas (replaces the current ones)")
+	cmd.Flags().StringSlice("allowed-lists", nil, "UUIDs of Managed Lists of IPs allowed to connect, separated by commas (replaces the current ones; \"\" detaches them)")
 	cmd.Flags().Bool("any-address", false, "Allow connections from any address again")
 	addBackupFlags(cmd, "New hour (UTC, 0-23) of the daily backup", "New number of days the backups are kept (1-30, 1-25 in ClickHouse and Apache Kafka)")
 	return cmd

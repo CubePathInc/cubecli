@@ -15,7 +15,7 @@ func NewCmd() *cobra.Command {
 	listsCmd := &cobra.Command{
 		Use:     "lists",
 		Aliases: []string{"list", "managed-list"},
-		Short:   "Manage Managed Lists (IP lists used by CDN rules and DDoS profiles)",
+		Short:   "Manage Managed Lists (IP lists used by CDN rules, DDoS profiles, API tokens and managed databases)",
 		Long: `Managed Lists are generic lists of IPs and CIDR prefixes of your organization.
 A list only holds values: it blocks or allows depending on where you use it,
 a CDN firewall rule or the protection profile of a DDoS-protected address.
@@ -141,6 +141,14 @@ func showCmd() *cobra.Command {
 					u.AddRow("CDN rule", str(x["zone_name"])+" / "+str(x["rule_name"]), "rule "+str(x["rule_uuid"])+", enabled: "+str(x["enabled"]))
 				case "ddos_profile":
 					u.AddRow("DDoS profile", str(x["network"]), str(x["mode"]))
+				case "api_token":
+					if x["token_id"] == nil {
+						u.AddRow("API token", "(not visible to you)", "")
+					} else {
+						u.AddRow("API token", str(x["name"]), "token "+str(x["token_id"]))
+					}
+				case "managed_database":
+					u.AddRow("Managed database", str(x["name"]), str(x["engine"])+", "+str(x["uuid"]))
 				default:
 					b, _ := json.Marshal(x)
 					u.AddRow(str(x["type"]), string(b), "")

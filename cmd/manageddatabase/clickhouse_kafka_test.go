@@ -81,6 +81,86 @@ func TestUpdateAllowedCIDRs(t *testing.T) {
 	}
 }
 
+func TestCreateAndUpdateAllowedLists(t *testing.T) {
+	_, reqs, err := cmdtest.Run(t, NewCmd(), ok(201, `{"uuid":"md-1","status":"provisioning"}`),
+		"create", "--name", "db", "--engine", "mysql", "--version", "9.7", "--plan", "p", "--project", "1", "--allowed-lists", "l1,l2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := cmdtest.Last(reqs).Obj()
+	if !reflect.DeepEqual(b["allowed_cidr_lists"], []interface{}{"l1", "l2"}) {
+		t.Fatalf("allowed_cidr_lists %v", b["allowed_cidr_lists"])
+	}
+	if _, has := b["allowed_cidrs"]; has {
+		t.Fatal("allowed_cidrs sent without the flag")
+	}
+	_, reqs, _ = cmdtest.Run(t, NewCmd(), ok(201, `{"uuid":"md-1"}`),
+		"create", "--name", "db", "--engine", "mysql", "--version", "9.7", "--plan", "p", "--project", "1")
+	if _, has := cmdtest.Last(reqs).Obj()["allowed_cidr_lists"]; has {
+		t.Fatal("allowed_cidr_lists sent without the flag")
+	}
+
+	_, reqs, err = cmdtest.Run(t, NewCmd(), nil, "update", "md-1", "--allowed-lists", "l1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b = cmdtest.Last(reqs).Obj()
+	if !reflect.DeepEqual(b["allowed_cidr_lists"], []interface{}{"l1"}) {
+		t.Fatalf("got %v", b)
+	}
+	if _, has := b["allowed_cidrs"]; has {
+		t.Fatal("typed networks must stay untouched")
+	}
+	_, reqs, err = cmdtest.Run(t, NewCmd(), nil, "update", "md-1", "--allowed-lists", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b = cmdtest.Last(reqs).Obj()
+	if v, has := b["allowed_cidr_lists"]; !has || v != nil {
+		t.Fatalf("want explicit null for the lists, got %v", b)
+	}
+	if _, has := b["allowed_cidrs"]; has {
+		t.Fatal("detaching the lists must keep the typed networks")
+	}
+	_, reqs, err = cmdtest.Run(t, NewCmd(), nil, "update", "md-1", "--any-address")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b = cmdtest.Last(reqs).Obj()
+	if v, has := b["allowed_cidr_lists"]; !has || v != nil {
+		t.Fatalf("--any-address must clear the lists too, got %v", b)
+	}
+	if _, reqs, err := cmdtest.Run(t, NewCmd(), nil, "update", "md-1", "--allowed-lists", "l1", "--any-address"); err == nil || len(reqs) != 0 {
+		t.Fatalf("want error, got %v", err)
+	}
+	_, reqs, err = cmdtest.Run(t, NewCmd(), nil, "update", "md-1", "--allowed-cidrs", "203.0.113.0/24", "--allowed-lists", "l1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b = cmdtest.Last(reqs).Obj()
+	if len(b) != 2 {
+		t.Fatalf("both fields expected, got %v", b)
+	}
+}
+
+func TestShowAllowedLists(t *testing.T) {
+	body := `{"uuid":"md-1","project_id":1,"name":"k","engine":"mysql","version":"9.7","topology":"single","replicas":1,"status":"active",
+"plan":{"name":"p"},"location":{"location_name":"bcn-1"},"allowed_cidrs":null,"allowed_cidr_lists":["list-uuid-1"],"allowed_cidrs_effective":["198.51.100.0/24"]}`
+	state := `{"data":{"managedDatabase":{"engineVersion":null,"metricsAvailable":true,"health":null,"nodes":[]}}}`
+	out, _, err := cmdtest.RunR(t, NewCmd(), answers(body, state), "show", "md-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"list-uuid-1", "198.51.100.0/24", "Allowed (effective)"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in %s", want, out)
+		}
+	}
+	if strings.Contains(out, "any address") {
+		t.Fatalf("a database restricted by a list is not open: %s", out)
+	}
+}
+
 func TestScaleConfirm(t *testing.T) {
 	_, reqs, err := cmdtest.Run(t, NewCmd(), nil, "scale", "md-1", "--replicas", "1", "--confirm-data-redundancy-loss")
 	if err != nil {

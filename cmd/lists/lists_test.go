@@ -27,12 +27,12 @@ func TestListQuery(t *testing.T) {
 
 func TestShowPrintsUses(t *testing.T) {
 	out, _, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
-		return 200, `{"uuid":"u1","name":"office","kind":"ip","origin":"manual","entries_count":2,"used_in":[{"type":"cdn_rule","rule_uuid":"r1","rule_name":"block","enabled":true,"zone_name":"example.com"},{"type":"ddos_profile","network":"1.2.3.4","mode":"blacklist"}]}`
+		return 200, `{"uuid":"u1","name":"office","kind":"ip","origin":"manual","entries_count":2,"used_in":[{"type":"cdn_rule","rule_uuid":"r1","rule_name":"block","enabled":true,"zone_name":"example.com"},{"type":"ddos_profile","network":"1.2.3.4","mode":"blacklist"},{"type":"api_token","token_id":"7","name":"ci"},{"type":"api_token","token_id":null,"name":null},{"type":"managed_database","uuid":"md1","name":"app-db","engine":"mysql"}]}`
 	}, "show", "u1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{"example.com / block", "1.2.3.4", "blacklist"} {
+	for _, w := range []string{"example.com / block", "1.2.3.4", "blacklist", "ci", "token 7", "not visible", "app-db", "mysql, md1"} {
 		if !strings.Contains(out, w) {
 			t.Fatalf("missing %q in %s", w, out)
 		}

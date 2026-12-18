@@ -339,12 +339,12 @@ cubecli baremetal deploy -p 1 -l Barcelona -m <model> --hostname srv1 --password
 
 ### Managed Lists
 
-IP and CIDR lists of your organization, used by CDN firewall rules and DDoS protection profiles. Countries and ASNs are chosen directly in the rules. Alias: `cubecli list`.
+IP and CIDR lists of your organization, used by CDN firewall rules, DDoS protection profiles, API tokens and managed databases (`--allowed-lists`). Countries and ASNs are chosen directly in the rules. Alias: `cubecli list`.
 
 | Command | Description |
 |---|---|
 | `cubecli lists list [--kind ip] [-q name]` | Your lists and the CubePath ones (`cp-*`) |
-| `cubecli lists show <uuid>` | A list and where it is used (CDN rules, DDoS profiles) |
+| `cubecli lists show <uuid>` | A list and where it is used (CDN rules, DDoS profiles, API tokens, managed databases) |
 | `cubecli lists create <name> [values...]` | Create a list, optionally with its first entries (`--file ips.txt` or `-` for stdin, `-d` description) |
 | `cubecli lists update <uuid>` | Rename (`--name`) or change the description (`--description`) |
 | `cubecli lists delete <uuid>` | Delete a list that nothing uses (`--force` skips the confirmation) |
@@ -577,7 +577,7 @@ MySQL, PostgreSQL, Valkey, ClickHouse and Apache Kafka, alias `mdb`; `cubecli md
 |---------|-------------|
 | `cubecli mdb engines` | Engines with versions, node counts and supported objects |
 | `cubecli mdb plans [--engine <engine>]` | Plans per location, with the engine versions |
-| `cubecli mdb list\|show\|create\|update\|delete` | Instance management (`--backup-hour`, `--backup-retention` on create and update, `--replicas 3` and `--allowed-cidrs a,b` on create, `--allowed-cidrs` or `--any-address` on update; `show` includes engine health, the allowed networks, the read endpoint, the nodes and, after a restore, its report) |
+| `cubecli mdb list\|show\|create\|update\|delete` | Instance management (`--backup-hour`, `--backup-retention` on create and update, `--replicas 3`, `--allowed-cidrs a,b` and `--allowed-lists <list_uuid>,...` (Managed Lists of IPs, up to 10) on create, `--allowed-cidrs`, `--allowed-lists` or `--any-address` on update; `show` includes engine health, the allowed networks, the lists and the effective networks, the read endpoint, the nodes and, after a restore, its report) |
 | `cubecli mdb scale <uuid> --replicas 1\|3\|--plan <uuid>` | Nodes (1 to 3 for high availability, 3 to 1) or vertical scaling; going down in nodes in Apache Kafka needs `--confirm-data-redundancy-loss` |
 | `cubecli mdb failovers <uuid> [--range 24h\|7d\|30d\|90d]` | Changes of the primary of a 3-node database |
 | `cubecli mdb credentials\|rotate-credentials <uuid>` | Admin connection credentials, with every endpoint (Apache Kafka also lists its Schema Registry, `https://<host>:8081`, with the same user and password) and the connection options |
