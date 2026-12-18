@@ -601,7 +601,9 @@ mysql -h <id>.cubemdb.io -u <user> -p --ssl-mode=VERIFY_IDENTITY
 
 | Command | Description |
 |---------|-------------|
-| `cubecli alert notificator list\|show\|create\|update\|delete` | Slack, Discord or email channels |
+| `cubecli alert notificator list\|show\|create\|update\|delete` | Channels: email, Slack, Discord, PagerDuty, Squadcast, Better Stack, signed webhook, Teams or Telegram. Public settings with `--config key=value`, secrets from a file with `--secret-file field=path` (never as an argument) |
+| `cubecli alert channel types` | The channel types and the settings each one takes |
+| `cubecli alert notificator rotate-secret <id>` | New signing secret for a signed webhook channel (the old one works 24 hours) |
 | `cubecli alert list\|show\|create\|update\|delete` | Alerts on a signal of a VPS, baremetal server, Kubernetes cluster, load balancer, NAT gateway, CDN zone, managed database and more (a state signal needs no operator or threshold) |
 | `cubecli alert catalog` | What can be watched: target types, signals, units and ranges |
 | `cubecli alert history <id>` | When an alert fired and recovered |

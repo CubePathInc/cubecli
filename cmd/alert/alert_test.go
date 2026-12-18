@@ -2,6 +2,8 @@ package alert
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -174,5 +176,107 @@ func TestCatalog(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestNotificatorCreateConfigAndSecretFile(t *testing.T) {
+	dir := t.TempDir()
+	keyFile := filepath.Join(dir, "key.txt")
+	if err := os.WriteFile(keyFile, []byte("R0UTINGKEYR0UTINGKEYR0UTINGKEY12\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
+		return 201, `{"id":"n1","name":"oncall","type":"pagerduty","config":{"routing_key":"****Y12","region":"eu"},"enabled":true}`
+	}, "channel", "create", "--name", "oncall", "--type", "pagerduty",
+		"--config", "region=eu", "--config", "severity=critical", "--secret-file", "routing_key="+keyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := cmdtest.Last(reqs)
+	cfg, _ := r.Obj()["config"].(map[string]interface{})
+	if r.Path != "/triggers/notificators/" || cfg["region"] != "eu" || cfg["severity"] != "critical" ||
+		cfg["routing_key"] != "R0UTINGKEYR0UTINGKEYR0UTINGKEY12" || len(cfg) != 3 {
+		t.Fatalf("got %s %v", r.Path, cfg)
+	}
+}
+
+func TestNotificatorSecretFileFromStdin(t *testing.T) {
+	cmd := NewCmd()
+	cmd.SetIn(strings.NewReader("123456:bot-token\n"))
+	_, reqs, err := cmdtest.Run(t, cmd, func(m, p string) (int, string) { return 201, `{"id":"n1","type":"telegram","config":{}}` },
+		"notificator", "create", "--name", "tg", "--type", "telegram", "--config", "chat_id=-100", "--secret-file", "bot_token=-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := cmdtest.Last(reqs).Obj()["config"].(map[string]interface{})
+	if cfg["bot_token"] != "123456:bot-token" || cfg["chat_id"] != "-100" {
+		t.Fatalf("got %v", cfg)
+	}
+}
+
+func TestNotificatorRefusesSecretAsArgument(t *testing.T) {
+	for _, field := range []string{"routing_key", "bot_token", "signing_secret", "auth_token", "webhook_url"} {
+		_, reqs, err := cmdtest.Run(t, NewCmd(), nil, "notificator", "create", "--name", "x", "--type", "pagerduty",
+			"--config", field+"=abc")
+		if err == nil || len(reqs) != 0 || !strings.Contains(err.Error(), "--secret-file") {
+			t.Fatalf("%s: got %v %v", field, err, reqs)
+		}
+	}
+}
+
+func TestNotificatorSecretFileErrors(t *testing.T) {
+	empty := filepath.Join(t.TempDir(), "empty")
+	if err := os.WriteFile(empty, []byte("\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, arg := range []string{"routing_key=" + empty, "routing_key=/nonexistent/file", "routing_key", "=x"} {
+		_, reqs, err := cmdtest.Run(t, NewCmd(), nil, "notificator", "create", "--name", "x", "--type", "pagerduty", "--secret-file", arg)
+		if err == nil || len(reqs) != 0 {
+			t.Fatalf("%s: got %v %v", arg, err, reqs)
+		}
+	}
+}
+
+func TestNotificatorUpdateOnlySendsGivenConfig(t *testing.T) {
+	_, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 200, `{"id":"n1"}` },
+		"notificator", "update", "n1", "--config", "severity=warning")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := cmdtest.Last(reqs)
+	cfg, _ := r.Obj()["config"].(map[string]interface{})
+	if r.Method != http.MethodPut || len(r.Obj()) != 1 || len(cfg) != 1 || cfg["severity"] != "warning" {
+		t.Fatalf("got %s %v", r.Method, r.Obj())
+	}
+}
+
+func TestChannelTypes(t *testing.T) {
+	const types = `{"version":1,"types":[{"id":"pagerduty","label":{"en":"PagerDuty"},"group":"oncall","supports_resolve":true,"test":{"steps":2,"may_notify_oncall":true},"fields":[{"name":"routing_key","secret":true,"required":true,"kind":"text"},{"name":"region","secret":false,"required":false,"kind":"enum","enum":["us","eu"]}]}]}`
+	out, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return 200, types }, "channel", "types")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := cmdtest.Last(reqs)
+	if r.Method != http.MethodGet || r.Path != "/triggers/notificators/types" {
+		t.Fatalf("got %s %s", r.Method, r.Path)
+	}
+	if !strings.Contains(out, "pagerduty") || !strings.Contains(out, "routing_key*") {
+		t.Fatalf("output %q", out)
+	}
+}
+
+func TestNotificatorRotateSecret(t *testing.T) {
+	out, reqs, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
+		return 200, `{"id":"n1","type":"signed_webhook","config":{},"signing_secret":"whsec_abc"}`
+	}, "notificator", "rotate-secret", "n1", "--force")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := cmdtest.Last(reqs)
+	if r.Method != http.MethodPost || r.Path != "/triggers/notificators/n1/rotate-secret" {
+		t.Fatalf("got %s %s", r.Method, r.Path)
+	}
+	if !strings.Contains(out, "whsec_abc") {
+		t.Fatalf("output %q", out)
 	}
 }
