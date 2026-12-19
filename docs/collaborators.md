@@ -26,7 +26,7 @@ If you were not granted write permissions the usual read-only warning comes firs
 |---|---|
 | Reader (`viewer`) | List and read what is in their projects. |
 | Editor (`editor`) | Also change and create things in their projects. Anything that costs money needs the organization setting "Collaborators can create resources with cost" (off by default). Deleting a whole resource and moving resources between projects are not Editor actions. |
-| Project lead (`admin`) | Also delete whole resources, move resources between projects and use the console of the project's dedicated servers; paid actions still follow the organization setting. |
+| Project lead (`admin`) | Also delete whole resources, move resources between projects, use the console of the project's dedicated servers and reinstall or rescue them (an Editor can power them on and off); paid actions, including a deployment paid with balance, still follow the organization setting. |
 
 The levels open in waves as the platform enables them; a command whose wave is not open yet answers as if the
 resource did not exist. Your levels are in `GET /account/me` (`project_access`), or `cubecli project list`.
