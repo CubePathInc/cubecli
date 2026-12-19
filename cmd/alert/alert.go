@@ -19,7 +19,7 @@ func NewCmd() *cobra.Command {
 		Aliases: []string{"alerts", "cloud-alert", "trigger"},
 		Short:   "Manage cloud alerts and their notification channels",
 		Long: `Cloud alerts watch a signal of a resource and notify a channel (email,
-Slack, Discord, PagerDuty, Squadcast, Better Stack, Teams, Telegram or a signed
+Slack, Discord, PagerDuty, Squadcast, Teams, Telegram or a signed
 webhook) when it stays past a threshold, or when the resource is in a
 bad state (a state signal has no operator or threshold to choose).
 

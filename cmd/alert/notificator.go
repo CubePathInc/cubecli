@@ -128,7 +128,7 @@ func notificatorCmd() *cobra.Command {
 	nCmd := &cobra.Command{
 		Use:     "notificator",
 		Aliases: []string{"channel"},
-		Short:   "Manage alert notification channels (email, Slack, Discord, PagerDuty, Squadcast, Better Stack, signed webhook, Teams, Telegram)",
+		Short:   "Manage alert notification channels (email, Slack, Discord, PagerDuty, Squadcast, signed webhook, Teams, Telegram)",
 	}
 
 	listCmd := &cobra.Command{
@@ -238,7 +238,7 @@ Slack and Discord also accept --webhook-url.`,
 		},
 	}
 	createCmd.Flags().StringP("name", "n", "", "Name")
-	createCmd.Flags().String("type", "", "Type: email, slack, discord, pagerduty, squadcast, betterstack, signed_webhook, teams or telegram")
+	createCmd.Flags().String("type", "", "Type: email, slack, discord, pagerduty, squadcast, signed_webhook, teams or telegram")
 	createCmd.Flags().String("webhook-url", "", "Webhook URL (slack and discord); it shows in the shell history, prefer --secret-file webhook_url=<path>")
 	addConfigFlags(createCmd)
 	createCmd.Flags().Bool("disabled", false, "Create it disabled")
