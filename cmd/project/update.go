@@ -22,7 +22,8 @@ func updateCmd() *cobra.Command {
 			name, _ := cmd.Flags().GetString("name")
 			client := cmdutil.GetClient(cmd)
 			return cmdutil.RunDetail(cmd, "Updating project...", "Project updated successfully", func() (json.RawMessage, error) {
-				return client.Put(fmt.Sprintf("/projects/%d", projectID), map[string]string{"name": name})
+				raw, err := client.Put(fmt.Sprintf("/projects/%d", projectID), map[string]string{"name": name})
+				return raw, collaboratorError(client, err)
 			})
 		},
 	}

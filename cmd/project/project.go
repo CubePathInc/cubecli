@@ -35,7 +35,7 @@ func NewCmd() *cobra.Command {
 			resp, err := client.Post("/projects/", body)
 			s.Stop()
 			if err != nil {
-				return err
+				return collaboratorError(client, err)
 			}
 
 			if cmdutil.IsJSON(cmd) {
@@ -202,7 +202,7 @@ func NewCmd() *cobra.Command {
 			resp, err := client.Delete(fmt.Sprintf("/projects/%d", projectID))
 			s.Stop()
 			if err != nil {
-				return err
+				return collaboratorError(client, err)
 			}
 
 			if cmdutil.IsJSON(cmd) {

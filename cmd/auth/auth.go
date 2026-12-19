@@ -117,6 +117,9 @@ func NoBrowser(cmd *cobra.Command) bool {
 	return !oauth.HasLocalBrowser()
 }
 
+// LimitedAccessText tells a project collaborator what the session reaches.
+const LimitedAccessText = "Limited to your projects ('cubecli project list') and to your level on each."
+
 // BrowserLogin runs the OAuth login and stores the session in profile `name`.
 func BrowserLogin(cmd *cobra.Command, name, apiURL string, noBrowser, makeActive bool) error {
 	cfg := internalConfig.LoadOrEmpty()
@@ -173,7 +176,8 @@ func BrowserLogin(cmd *cobra.Command, name, apiURL string, noBrowser, makeActive
 		AccessExpiresAt: res.Token.ExpiresAt(),
 		Scopes:          res.Token.Scopes(),
 	}
-	creds.Email, creds.Organization = whoami(baseURL, res.Token.AccessToken)
+	var limited bool
+	creds.Email, creds.Organization, limited = whoami(baseURL, res.Token.AccessToken)
 
 	var previous *internalConfig.OAuthCredentials
 	var active string
@@ -226,8 +230,8 @@ func BrowserLogin(cmd *cobra.Command, name, apiURL string, noBrowser, makeActive
 	default:
 		output.PrintSuccess(fmt.Sprintf("Logged in, profile %q", name))
 	}
-	if !hasWriteScope(creds.Scopes) {
-		output.PrintWarning("Read-only access granted. To create or change resources, run 'cubecli login " + name + "' again and allow write permissions.")
+	if msg := accessNotice(name, hasWriteScope(creds.Scopes), limited); msg != "" {
+		output.PrintWarning(msg)
 	}
 	if active == name {
 		output.PrintInfo(fmt.Sprintf("Active profile: %s", name))
@@ -556,29 +560,56 @@ otherwise, and no "plan" key when the API could not be reached. See
 	}
 }
 
-// whoami returns the account email and the organization of the session, or
-// empty strings if they cannot be read.
-func whoami(baseURL, accessToken string) (email, organization string) {
+// whoami returns the account email, the organization of the session and
+// whether the account reaches only some projects of it (a project
+// collaborator: GET /account/me says project_access.mode "selected"). Empty
+// values and false when they cannot be read.
+func whoami(baseURL, accessToken string) (email, organization string, limited bool) {
 	raw, err := api.NewClient(baseURL, accessToken).Get("/account/me")
 	if err != nil {
-		return "", ""
+		return "", "", false
 	}
+	return parseWhoami(raw)
+}
+
+func parseWhoami(raw []byte) (email, organization string, limited bool) {
 	var me struct {
 		Email         string `json:"email"`
 		Organizations []struct {
 			Name     string `json:"name"`
 			IsActive bool   `json:"is_active"`
 		} `json:"organizations"`
+		ProjectAccess struct {
+			Mode string `json:"mode"`
+		} `json:"project_access"`
 	}
 	if json.Unmarshal(raw, &me) != nil {
-		return "", ""
+		return "", "", false
 	}
 	for _, o := range me.Organizations {
 		if o.IsActive {
 			organization = o.Name
 		}
 	}
-	return me.Email, organization
+	return me.Email, organization, me.ProjectAccess.Mode == "selected"
+}
+
+// accessNotice is the warning printed after a login: the read-only hint when
+// no write scope was granted, and for a project collaborator the sentence that
+// the API limits the session to their projects and their level on each (the
+// token carries every scope the server supports; the API decides per call).
+func accessNotice(profile string, write, limited bool) string {
+	var msg string
+	if !write {
+		msg = "Read-only access granted. To create or change resources, run 'cubecli login " + profile + "' again and allow write permissions."
+	}
+	if limited {
+		if msg != "" {
+			msg += " "
+		}
+		msg += LimitedAccessText
+	}
+	return msg
 }
 
 // statusClient builds the API client of a profile the same way the root

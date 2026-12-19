@@ -3,6 +3,7 @@ package auth
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/CubePathInc/cubecli/internal/api"
@@ -50,5 +51,41 @@ func TestAccountPlanMissingOrError(t *testing.T) {
 	}
 	if got := planSummary(nil); got != "" {
 		t.Fatalf("summary %q", got)
+	}
+}
+
+// A collaborator's GET /account/me carries project_access.mode "selected": the
+// login says the session is limited to their projects and level.
+const collaboratorMe = `{"email":"c@example.com","organizations":[{"name":"Acme","is_active":true}],` +
+	`"project_access":{"mode":"selected","projects":[{"id":7,"name":"web","role":"member"}]}}`
+
+func TestWhoamiCollaboratorIsLimited(t *testing.T) {
+	email, org, limited := parseWhoami([]byte(collaboratorMe))
+	if email != "c@example.com" || org != "Acme" || !limited {
+		t.Fatalf("got %q %q %v", email, org, limited)
+	}
+	_, _, limited = parseWhoami([]byte(`{"email":"o@example.com","project_access":{"mode":"all","projects":[]}}`))
+	if limited {
+		t.Fatal("a member of the whole organization is not limited")
+	}
+	_, _, limited = parseWhoami([]byte(`{"email":"o@example.com"}`))
+	if limited {
+		t.Fatal("an API without project_access is not limited")
+	}
+}
+
+func TestAccessNotice(t *testing.T) {
+	if got := accessNotice("p", true, false); got != "" {
+		t.Fatalf("full write access: %q", got)
+	}
+	if got := accessNotice("p", true, true); got != LimitedAccessText {
+		t.Fatalf("limited writer: %q", got)
+	}
+	got := accessNotice("p", false, true)
+	if !strings.HasPrefix(got, "Read-only access granted.") || !strings.HasSuffix(got, LimitedAccessText) {
+		t.Fatalf("limited reader: %q", got)
+	}
+	if got := accessNotice("p", false, false); !strings.Contains(got, "cubecli login p") || strings.Contains(got, "Limited") {
+		t.Fatalf("reader: %q", got)
 	}
 }
