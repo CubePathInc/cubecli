@@ -451,9 +451,9 @@ creation. --replicas 3 creates a high
 availability database (3 nodes in different hypervisors, automatic failover,
 a read endpoint); each node is billed at the price of the plan, and the plan
 must allow it (see Max Replicas in 'managed-database plans'). --allowed-cidrs
-limits the networks that can connect (up to 32, public addresses only);
+limits the networks that can connect (up to 256, public addresses only);
 --allowed-lists adds your Managed Lists of IPs (list UUIDs, up to 10) to that
-limit: the allowed networks are the union of both, up to 32 in total, and
+limit: the allowed networks are the union of both, up to 256 in total, and
 editing a list updates the database. Without either the database accepts
 connections from any address. Backups are always on: pick the hour
 (UTC, 0-23) of the daily backup with --backup-hour (an hour is chosen for you
@@ -547,7 +547,7 @@ func updateCmd() *cobra.Command {
 		Use:   "update <md_uuid>",
 		Short: "Update a managed database's name, label, allowed networks or backup hour and retention",
 		Long: `Update a managed database. --allowed-cidrs replaces the networks allowed to
-connect (up to 32, public addresses only); --any-address removes the limit so
+connect (up to 256, public addresses only); --any-address removes the limit so
 every address can connect again, which also detaches the lists. --allowed-lists
 replaces the Managed Lists (list UUIDs, up to 10) whose entries are allowed to
 connect, on top of --allowed-cidrs; --allowed-lists "" detaches the lists and
