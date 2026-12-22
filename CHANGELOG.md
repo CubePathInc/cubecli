@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.17.1 (2026-12-23)
+
+- `vps plan list` shows "period only" for a plan sold only by period (1, 3, 6 or 12 months), which has no hourly price, instead of "$" or "$0.00". With `--json` the `price_per_hour: null` is passed through untouched.
+
 ## 2.17.0 (2026-12-22)
 
 - `login` tells a project collaborator that the session is limited to their projects and their level on each (`cubecli project list` shows them). A collaborator without write permissions is told that writing needs the Editor or Project lead level on one of their projects.

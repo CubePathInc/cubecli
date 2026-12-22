@@ -42,3 +42,22 @@ func TestSpotMark(t *testing.T) {
 		t.Fatalf("spot plan not marked: %+v", p)
 	}
 }
+
+func TestVPSPlanRowPeriodOnly(t *testing.T) {
+	var p, hourly vpsPlanRow
+	if err := json.Unmarshal([]byte(`{"plan_name":"p.only","price_per_hour":null,"effective_price_per_hour":null,"discount_percent":null,"discount_label":null}`), &p); err != nil {
+		t.Fatal(err)
+	}
+	if !p.periodOnly() {
+		t.Fatalf("null price_per_hour must be period only: %+v", p)
+	}
+	if text, hour, disc := p.prices(); text != "" || hour != 0 || disc != "" {
+		t.Fatalf("prices() = %q %v %q", text, hour, disc)
+	}
+	if err := json.Unmarshal([]byte(`{"plan_name":"gp.nano","price_per_hour":"0.07639"}`), &hourly); err != nil {
+		t.Fatal(err)
+	}
+	if hourly.periodOnly() {
+		t.Fatal("a plan with a price is not period only")
+	}
+}

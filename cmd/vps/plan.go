@@ -58,7 +58,14 @@ func addPlanCmd(parent *cobra.Command) {
 							continue
 						}
 						seen[plan.Name] = true
-						effText, effHourly, discount := plan.prices()
+						listHour, priceHour, discount, month := "-", "period only", "-", "-"
+						if !plan.periodOnly() {
+							effText, effHourly, d := plan.prices()
+							listHour = fmt.Sprintf("$%s", plan.PricePerHour.String())
+							priceHour = fmt.Sprintf("$%s", effText)
+							discount = d
+							month = fmt.Sprintf("$%.2f", effHourly*24*30)
+						}
 						t.AddRow(
 							loc.LocationName,
 							plan.Name,
@@ -67,10 +74,10 @@ func addPlanCmd(parent *cobra.Command) {
 							fmt.Sprintf("%d GB", plan.Storage),
 							fmt.Sprintf("%d GB", plan.Bandwidth),
 							spotMark(plan.Spot),
-							fmt.Sprintf("$%s", plan.PricePerHour.String()),
-							fmt.Sprintf("$%s", effText),
+							listHour,
+							priceHour,
 							discount,
-							fmt.Sprintf("$%.2f", effHourly*24*30),
+							month,
 						)
 					}
 				}
@@ -85,7 +92,8 @@ func addPlanCmd(parent *cobra.Command) {
 }
 
 // vpsPlanRow is a plan as returned by /vps/plans. PricePerHour is the list
-// price; the discount fields are null when no discount is active.
+// price, null when the plan is sold only by period (1, 3, 6 or 12 months);
+// the discount fields are null when no discount is active.
 type vpsPlanRow struct {
 	Name                  string       `json:"plan_name"`
 	CPU                   int          `json:"cpu"`
@@ -93,15 +101,23 @@ type vpsPlanRow struct {
 	Storage               int          `json:"storage"`
 	Bandwidth             int          `json:"bandwidth"`
 	Spot                  bool         `json:"spot"`
-	PricePerHour          json.Number  `json:"price_per_hour"`
+	PricePerHour          *json.Number `json:"price_per_hour"`
 	EffectivePricePerHour *json.Number `json:"effective_price_per_hour"`
 	DiscountPercent       *json.Number `json:"discount_percent"`
+}
+
+// periodOnly reports a plan without an hourly price (sold only by period).
+func (p vpsPlanRow) periodOnly() bool {
+	return p.PricePerHour == nil || p.PricePerHour.String() == ""
 }
 
 // prices returns the price charged per hour (as text and number) and the
 // discount column ("-50%", or empty without a discount).
 func (p vpsPlanRow) prices() (string, float64, string) {
-	price, discount := p.PricePerHour, ""
+	if p.periodOnly() {
+		return "", 0, ""
+	}
+	price, discount := *p.PricePerHour, ""
 	if p.EffectivePricePerHour != nil && p.DiscountPercent != nil {
 		pct := p.DiscountPercent.String()
 		if f, err := p.DiscountPercent.Float64(); err == nil {
