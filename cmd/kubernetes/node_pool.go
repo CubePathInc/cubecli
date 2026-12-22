@@ -24,6 +24,7 @@ func newNodePoolCmd() *cobra.Command {
 		npDeleteCmd(),
 		npAddNodesCmd(),
 		npRemoveNodeCmd(),
+		npRestartNodeCmd(),
 	)
 
 	return npCmd
@@ -328,6 +329,61 @@ func npRemoveNodeCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().BoolP("force", "f", false, "Skip confirmation")
+	return cmd
+}
+
+// --- restart-node ---
+
+func npRestartNodeCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "restart-node <cluster_uuid> <pool_uuid> <vps_id>",
+		Short: "Restart a worker node of a pool",
+		Long: `Restart one worker node, for a node that hangs or misbehaves.
+
+A Ready node is drained first: its pods move to the other workers (PodDisruptionBudgets
+are honoured, for up to 5 minutes), then its server restarts and the node comes back into
+service once Ready. A node that does not answer is restarted directly. While it runs,
+'kubernetes show' marks the node as restarting and other operations on the cluster are
+refused. A cluster with a single worker has an outage while it restarts.
+
+--no-drain restarts the node without draining it, cutting the pods running on it: use it
+only when a restart failed because the drain did not finish.
+
+The vps_id of each node is in 'kubernetes show <cluster_uuid>'.`,
+		Args: cobra.ExactArgs(3),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			noDrain, _ := cmd.Flags().GetBool("no-drain")
+			question := fmt.Sprintf("Restart node %s? Its pods move to the other workers first.", args[2])
+			if noDrain {
+				question = fmt.Sprintf("Restart node %s WITHOUT draining it? The pods running on it are cut.", args[2])
+			}
+			if !cmdutil.CheckForce(cmd, question) {
+				return nil
+			}
+
+			client := cmdutil.GetClient(cmd)
+
+			s := output.NewSpinner("Restarting node...")
+			s.Start()
+			resp, err := client.Post(
+				"/kubernetes/"+args[0]+"/node-pools/"+args[1]+"/nodes/"+args[2]+"/restart",
+				map[string]interface{}{"force": noDrain},
+			)
+			s.Stop()
+			if err != nil {
+				return err
+			}
+
+			if cmdutil.IsJSON(cmd) {
+				return output.PrintJSON(json.RawMessage(resp))
+			}
+
+			output.PrintSuccess(fmt.Sprintf("Node restart initiated; follow it with 'cubecli kubernetes show %s'", args[0]))
+			return nil
+		},
+	}
+	cmd.Flags().Bool("no-drain", false, "Restart without draining the node (cuts its pods)")
 	cmd.Flags().BoolP("force", "f", false, "Skip confirmation")
 	return cmd
 }

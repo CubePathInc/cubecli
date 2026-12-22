@@ -273,11 +273,13 @@ func showCmd() *cobra.Command {
 						Name string `json:"name"`
 					} `json:"plan"`
 					Nodes []struct {
+						VPSID      int    `json:"vps_id"`
 						VPSName    string `json:"vps_name"`
 						VPSStatus  string `json:"vps_status"`
 						K8sStatus  string `json:"k8s_status"`
 						FloatingIP string `json:"floating_ip"`
 						PrivateIP  string `json:"private_ip"`
+						Restarting bool   `json:"restarting"`
 					} `json:"nodes"`
 				} `json:"node_pools"`
 				Credential *clusterCredential `json:"credential"`
@@ -335,12 +337,17 @@ func showCmd() *cobra.Command {
 					pool.Name, pool.UUID, pool.Plan.Name, pool.DesiredNodes, pool.MinNodes, pool.MaxNodes, autoScale)
 
 				if len(pool.Nodes) > 0 {
-					nt := output.NewTable("", []string{"Name", "VPS Status", "K8s Status", "Floating IP", "Private IP"})
+					nt := output.NewTable("", []string{"VPS ID", "Name", "VPS Status", "K8s Status", "Floating IP", "Private IP"})
 					for _, n := range pool.Nodes {
+						k8s := output.FormatStatus(n.K8sStatus)
+						if n.Restarting {
+							k8s += " (restarting)"
+						}
 						nt.AddRow(
+							strconv.Itoa(n.VPSID),
 							n.VPSName,
 							output.FormatStatus(n.VPSStatus),
-							output.FormatStatus(n.K8sStatus),
+							k8s,
 							n.FloatingIP,
 							n.PrivateIP,
 						)

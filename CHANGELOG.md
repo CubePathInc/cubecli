@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `kubernetes node-pool restart-node <cluster_uuid> <pool_uuid> <vps_id>` restarts one worker node: a Ready node is drained first (its pods move to the other workers), then its server restarts and it comes back once Ready. `--no-drain` restarts it without draining, cutting its pods, for when a restart failed because the drain did not finish. It asks for confirmation unless `-f`.
+- `kubernetes show` lists the VPS ID of each node (what `restart-node` and `remove-node` take) and marks a node that is restarting.
+
 ## 2.15.0 (2026-12-19)
 
 - `alert notificator create` and `update` take `--config key=value` for public settings and `--secret-file field=path` for secrets (a path of `-` reads standard input), so a routing key, bot token or webhook URL never shows as an argument. Secret fields are refused in `--config`.
