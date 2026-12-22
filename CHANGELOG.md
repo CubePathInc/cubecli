@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.16.0 (2026-12-22)
 
 - `kubernetes node-pool restart-node <cluster_uuid> <pool_uuid> <vps_id>` restarts one worker node: a Ready node is drained first (its pods move to the other workers), then its server restarts and it comes back once Ready. `--no-drain` restarts it without draining, cutting its pods, for when a restart failed because the drain did not finish. It asks for confirmation unless `-f`.
 - `kubernetes show` lists the VPS ID of each node (what `restart-node` and `remove-node` take) and marks a node that is restarting.
