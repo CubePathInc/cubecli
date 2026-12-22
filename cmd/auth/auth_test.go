@@ -57,7 +57,7 @@ func TestAccountPlanMissingOrError(t *testing.T) {
 // A collaborator's GET /account/me carries project_access.mode "selected": the
 // login says the session is limited to their projects and level.
 const collaboratorMe = `{"email":"c@example.com","organizations":[{"name":"Acme","is_active":true}],` +
-	`"project_access":{"mode":"selected","projects":[{"id":7,"name":"web","role":"member"}]}}`
+	`"project_access":{"mode":"selected","projects":[{"id":7,"name":"web","role":"editor"}]}}`
 
 func TestWhoamiCollaboratorIsLimited(t *testing.T) {
 	email, org, limited := parseWhoami([]byte(collaboratorMe))
@@ -82,7 +82,8 @@ func TestAccessNotice(t *testing.T) {
 		t.Fatalf("limited writer: %q", got)
 	}
 	got := accessNotice("p", false, true)
-	if !strings.HasPrefix(got, "Read-only access granted.") || !strings.HasSuffix(got, LimitedAccessText) {
+	if !strings.HasPrefix(got, "Read-only access granted") || !strings.Contains(got, "Editor or Project lead") ||
+		!strings.Contains(got, "cubecli login p") || !strings.HasSuffix(got, LimitedAccessText) {
 		t.Fatalf("limited reader: %q", got)
 	}
 	if got := accessNotice("p", false, false); !strings.Contains(got, "cubecli login p") || strings.Contains(got, "Limited") {

@@ -597,19 +597,21 @@ func parseWhoami(raw []byte) (email, organization string, limited bool) {
 // accessNotice is the warning printed after a login: the read-only hint when
 // no write scope was granted, and for a project collaborator the sentence that
 // the API limits the session to their projects and their level on each (the
-// token carries every scope the server supports; the API decides per call).
+// API decides per call with the level held at that moment). A collaborator is
+// offered write permissions only with the Editor or Project lead level on one
+// of their projects, so their read-only hint names the level, not the consent.
 func accessNotice(profile string, write, limited bool) string {
-	var msg string
-	if !write {
-		msg = "Read-only access granted. To create or change resources, run 'cubecli login " + profile + "' again and allow write permissions."
+	switch {
+	case write && limited:
+		return LimitedAccessText
+	case write:
+		return ""
+	case limited:
+		return "Read-only access granted: writing needs the Editor or Project lead level on one of your projects. " +
+			"Once you have it, run 'cubecli login " + profile + "' again. " + LimitedAccessText
+	default:
+		return "Read-only access granted. To create or change resources, run 'cubecli login " + profile + "' again and allow write permissions."
 	}
-	if limited {
-		if msg != "" {
-			msg += " "
-		}
-		msg += LimitedAccessText
-	}
-	return msg
 }
 
 // statusClient builds the API client of a profile the same way the root

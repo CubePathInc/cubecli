@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.17.0 (2026-12-22)
+
+- `login` tells a project collaborator that the session is limited to their projects and their level on each (`cubecli project list` shows them). A collaborator without write permissions is told that writing needs the Editor or Project lead level on one of their projects.
+- `project create`, `update` and `delete` say "Projects are managed by an organization administrator." when a project collaborator is refused.
+- New page [docs/collaborators.md](docs/collaborators.md): what changes in cubecli for a project collaborator.
+
 ## 2.16.0 (2026-12-22)
 
 - `kubernetes node-pool restart-node <cluster_uuid> <pool_uuid> <vps_id>` restarts one worker node: a Ready node is drained first (its pods move to the other workers), then its server restarts and it comes back once Ready. `--no-drain` restarts it without draining, cutting its pods, for when a restart failed because the drain did not finish. It asks for confirmation unless `-f`.
