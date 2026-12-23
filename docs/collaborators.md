@@ -56,8 +56,9 @@ Your levels are in `GET /account/me` (`project_access`), or `cubecli project lis
   level on this project" or "This action needs the Project lead level". Ask an owner or administrator of the
   organization to raise your level or add the project.
 - "Creating resources with a cost is allowed by an organization administrator": the spending setting is off.
-- No API tokens: a collaborator signs in with `cubecli login` (OAuth). `cubecli login --token` is not for
-  collaborators.
+- API tokens: a collaborator signs in with `cubecli login` (OAuth) **or** uses an API token limited to their
+  projects, which they create themselves when an organization owner or administrator allows it (see
+  [limited-tokens.md](limited-tokens.md)). A token never reaches more than the projects you hold at that moment.
 - Nothing of the whole organization: billing, invoices, balance, team, SSO or organization settings.
 - Support tickets: only the ones you opened yourself.
 

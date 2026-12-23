@@ -267,7 +267,12 @@ func TokenLogin(cmd *cobra.Command, name, apiURL string, makeActive bool) error 
 
 	s := output.NewSpinner("Validating API token...")
 	s.Start()
-	_, err := api.NewClient(internalConfig.APIURL(profile), token).Get("/sshkey/user/sshkeys")
+	client := api.NewClient(internalConfig.APIURL(profile), token)
+	_, err := client.Get("/sshkey/user/sshkeys")
+	var access tokenAccess
+	if err == nil {
+		access = probeAccess(client)
+	}
 	s.Stop()
 	if err != nil {
 		return err
@@ -297,6 +302,10 @@ func TokenLogin(cmd *cobra.Command, name, apiURL string, makeActive bool) error 
 	}
 
 	output.PrintSuccess(fmt.Sprintf("API token saved in profile %q", name))
+	if text := access.Text(); text != "" {
+		output.PrintInfo("Access: " + text)
+		output.PrintInfo(LimitedTokenNote)
+	}
 	if active == name {
 		output.PrintInfo(fmt.Sprintf("Active profile: %s", name))
 	} else {
@@ -498,6 +507,8 @@ otherwise, and no "plan" key when the API could not be reached. See
 				APIURL       string   `json:"api_url"`
 				Scopes       []string `json:"scopes,omitempty"`
 				Access       string   `json:"access,omitempty"`
+				// Only on the active token profile: the token is limited to projects.
+				Limited bool `json:"limited,omitempty"`
 				// Only on the active profile; a pointer to "null" means Free.
 				Plan *json.RawMessage `json:"plan,omitempty"`
 			}
@@ -526,21 +537,41 @@ otherwise, and no "plan" key when the API could not be reached. See
 					}
 				}
 				if r.Active && p.AuthMethod() != "" && !strings.HasPrefix(r.Access, "unusable") {
-					if raw, ok := accountPlan(statusClient(n, p)); ok {
+					raw, ok, access := accountMe(statusClient(n, p))
+					if ok {
 						r.Plan = &raw
+					}
+					if p.OAuth == nil && access.Limited {
+						r.Limited = true
+						r.Access = access.Text()
 					}
 				}
 				rows = append(rows, r)
 			}
 
+			// CUBE_API_TOKEN makes an ephemeral profile: its access is worked out now.
+			var envAccess tokenAccess
+			if envToken {
+				envProfile, _, _ := cfg.ActiveProfile(explicit)
+				if envProfile != nil {
+					_, _, envAccess = accountMe(statusClient("env", envProfile))
+				}
+			}
 			if cmdutil.IsJSON(cmd) {
-				return output.PrintJSON(map[string]interface{}{
+				out := map[string]interface{}{
 					"env_token": envToken,
 					"profiles":  rows,
-				})
+				}
+				if envAccess.Limited {
+					out["env_token_limited"] = true
+				}
+				return output.PrintJSON(out)
 			}
 			if envToken {
 				output.PrintWarning("CUBE_API_TOKEN is set: it overrides every profile.")
+				if text := envAccess.Text(); text != "" {
+					output.PrintInfo("CUBE_API_TOKEN access: " + text)
+				}
 			}
 			if len(rows) == 0 {
 				output.PrintWarning("No profiles configured. Run 'cubecli login'.")
@@ -630,21 +661,32 @@ func statusClient(name string, p *internalConfig.Profile) *api.Client {
 // accountPlan returns the raw `plan` block of GET /account/me ("null" on
 // Free), or false when it cannot be read.
 func accountPlan(client *api.Client) (json.RawMessage, bool) {
+	plan, ok, _ := accountMe(client)
+	return plan, ok
+}
+
+// accountMe is one GET /account/me: the plan block (as accountPlan) and what a
+// token limited to projects reaches. The limit comes from the
+// X-CubePath-Limited header of the answer, which the API also sends on a 403
+// (a token without account:read), where the number of projects is unknown.
+func accountMe(client *api.Client) (json.RawMessage, bool, tokenAccess) {
 	raw, err := client.Get("/account/me")
+	access := tokenAccess{Limited: client.Limited()}
 	if err != nil {
-		return nil, false
+		return nil, false, access
 	}
+	access.readProjects(raw)
 	var me struct {
 		Plan json.RawMessage `json:"plan"`
 	}
 	if json.Unmarshal(raw, &me) != nil {
-		return nil, false
+		return nil, false, access
 	}
 	if len(me.Plan) == 0 {
 		// An API without the plan block: unknown, not Free.
-		return nil, false
+		return nil, false, access
 	}
-	return me.Plan, true
+	return me.Plan, true, access
 }
 
 // planSummary renders the plan cell of auth status ("" when not looked up).

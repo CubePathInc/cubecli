@@ -8,6 +8,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/CubePathInc/cubecli/internal/version"
@@ -33,7 +34,14 @@ type Client struct {
 	BaseURL    string
 	Auth       TokenSource
 	HTTPClient *http.Client
+
+	limited atomic.Bool
 }
+
+// Limited reports whether any response this client has received carried the
+// X-CubePath-Limited header: the credential is a token limited to projects. It
+// is sticky for the life of the client.
+func (c *Client) Limited() bool { return c.limited.Load() }
 
 func NewClient(baseURL, token string) *Client {
 	return NewClientWithAuth(baseURL, StaticToken(token))
@@ -129,6 +137,10 @@ func (c *Client) send(method, path, contentType string, data []byte, token strin
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("connection error: %w", err)
+	}
+	if resp.Header.Get(LimitedHeader) != "" {
+		c.limited.Store(true)
+		limitedSeen.Store(true)
 	}
 	return resp, nil
 }

@@ -22,7 +22,11 @@ func exitCode(err error) int {
 	}
 	var apiErr *api.APIError
 	if errors.As(err, &apiErr) {
-		output.PrintError(apiErr.Detail)
+		if api.LimitedSeen() {
+			output.PrintError(api.LimitedMessage(apiErr))
+		} else {
+			output.PrintError(apiErr.Detail)
+		}
 	} else {
 		output.PrintError(err.Error())
 	}

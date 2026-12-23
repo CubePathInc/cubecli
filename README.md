@@ -88,6 +88,9 @@ export CUBE_API_URL="https://api.cubepath.com"
 `cubecli profile add` and `cubecli config setup` still read a token from stdin
 when it is piped, so existing scripts keep working.
 
+A token limited to some projects works the same way in `CUBE_API_TOKEN` (for CI): `login --token` and
+`cubecli auth status` print "Access: limited to N projects" for it. See [docs/limited-tokens.md](docs/limited-tokens.md).
+
 CubeCLI reads credentials from (in order):
 
 1. `CUBE_API_TOKEN` environment variable
@@ -387,7 +390,9 @@ cubecli lists items remove <uuid> --file gone.txt
 | `cubecli cdn logs export <uuid\|all>` | Export the matching rows as CSV or NDJSON (`--format`, `--out`; at most 5 000 rows, 8 MiB and 7 days) |
 
 Project collaborators (members limited to some projects, each with its own level) use the same commands; see
-[docs/collaborators.md](docs/collaborators.md) for what changes.
+[docs/collaborators.md](docs/collaborators.md) for what changes. An API token can also be limited to some
+projects (a collaborator creates theirs, and an owner or administrator can limit one): see
+[docs/limited-tokens.md](docs/limited-tokens.md).
 
 CDN analytics (`cdn metrics ...`, `cdn events`, `cdn security-top`), DDoS traffic capture and stats, Kubernetes metrics and
 Object Storage usage and event deliveries are read over the GraphQL API with the same flags and the same `--json` output

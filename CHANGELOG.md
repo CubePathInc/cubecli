@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.18.0 (2026-12-23)
+
+- API tokens can be limited to some projects, and project collaborators can create their own. cubecli recognises them from the `X-CubePath-Limited` header the API sends on every answer to such a token.
+- `login --token` and `auth status` print "Access: limited to N projects" for a limited token (and `auth status` also for `CUBE_API_TOKEN`). A token without the `account:read` scope reads "limited to some projects": the count needs that scope.
+- A 403 or 404 for a limited token ends with "the resource does not exist or is outside this token's projects": a project that is not in the token answers 404, and organization-wide commands (billing, team, API tokens, floating IPs) answer 403.
+- `project create`, `update` and `delete` say "A token limited to projects does not manage projects" for a limited token.
+- A command that needs a project and got none (`400 Project ID is required`) tells a limited token to pass `--project` with one of the token's projects.
+- The messages "collaborator tokens are paused" and "creating tokens is allowed by an organization administrator" come with the next step.
+- New page [docs/limited-tokens.md](docs/limited-tokens.md); [docs/collaborators.md](docs/collaborators.md) says a collaborator can use OAuth or a limited token.
+
 ## 2.17.1 (2026-12-23)
 
 - `vps plan list` shows "period only" for a plan sold only by period (1, 3, 6 or 12 months), which has no hourly price, instead of "$" or "$0.00". With `--json` the `price_per_hour: null` is passed through untouched.

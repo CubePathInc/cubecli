@@ -90,3 +90,74 @@ func TestAccessNotice(t *testing.T) {
 		t.Fatalf("reader: %q", got)
 	}
 }
+
+func limitedServer(t *testing.T, header bool, meStatus int, meBody string) *api.Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if header {
+			w.Header().Set(api.LimitedHeader, "projects")
+		}
+		if r.URL.Path == "/account/me" {
+			w.WriteHeader(meStatus)
+			_, _ = w.Write([]byte(meBody))
+			return
+		}
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	t.Cleanup(srv.Close)
+	return api.NewClient(srv.URL, "tok")
+}
+
+const limitedMe = `{"plan":null,"project_access":{"mode":"selected","token_limited":true,` +
+	`"projects":[{"id":1,"name":"a","role":null},{"id":2,"name":"b","role":null},{"id":3,"name":"c","role":null}]}}`
+
+func TestProbeAccessLimitedCountsProjects(t *testing.T) {
+	c := limitedServer(t, true, 200, limitedMe)
+	if _, err := c.Get("/sshkey/user/sshkeys"); err != nil {
+		t.Fatal(err)
+	}
+	if got := probeAccess(c).Text(); got != "limited to 3 projects" {
+		t.Fatalf("got %q", got)
+	}
+	one := limitedServer(t, true, 200, `{"project_access":{"mode":"selected","token_limited":true,"projects":[{"id":1,"name":"a"}]}}`)
+	_, _ = one.Get("/sshkey/user/sshkeys")
+	if got := probeAccess(one).Text(); got != "limited to 1 project" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+// Without account:read the /account/me call is a 403 that still carries the header.
+func TestProbeAccessWithoutAccountRead(t *testing.T) {
+	c := limitedServer(t, true, 403, `{"detail":"Forbidden"}`)
+	_, _ = c.Get("/sshkey/user/sshkeys")
+	if got := probeAccess(c).Text(); got != "limited to some projects" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestProbeAccessUnlimitedAsksNothing(t *testing.T) {
+	asked := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/account/me" {
+			asked = true
+		}
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	defer srv.Close()
+	c := api.NewClient(srv.URL, "tok")
+	_, _ = c.Get("/sshkey/user/sshkeys")
+	if got := probeAccess(c); got.Limited || got.Text() != "" || asked {
+		t.Fatalf("unlimited token: %+v asked=%v", got, asked)
+	}
+}
+
+func TestAccountMeReportsLimitAndPlan(t *testing.T) {
+	plan, ok, access := accountMe(limitedServer(t, true, 200, limitedMe))
+	if !ok || string(plan) != "null" || access.Text() != "limited to 3 projects" {
+		t.Fatalf("got %q %v %q", plan, ok, access.Text())
+	}
+	_, _, access = accountMe(limitedServer(t, false, 200, `{"plan":null,"project_access":{"mode":"all","projects":[]}}`))
+	if access.Limited || access.Text() != "" {
+		t.Fatalf("unlimited: %+v", access)
+	}
+}

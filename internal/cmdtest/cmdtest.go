@@ -55,6 +55,23 @@ func Run(t *testing.T, group *cobra.Command, respond Responder, args ...string) 
 // RunR is Run with a responder that gets the whole request.
 func RunR(t *testing.T, group *cobra.Command, respond RequestResponder, args ...string) (string, []Request, error) {
 	t.Helper()
+	return RunRH(t, group, respond, nil, args...)
+}
+
+// RunH is Run where every answer also carries the given response headers, for
+// instance X-CubePath-Limited.
+func RunH(t *testing.T, group *cobra.Command, respond Responder, header http.Header, args ...string) (string, []Request, error) {
+	t.Helper()
+	var byRequest RequestResponder
+	if respond != nil {
+		byRequest = func(r Request) (int, string) { return respond(r.Method, r.Path) }
+	}
+	return RunRH(t, group, byRequest, header, args...)
+}
+
+// RunRH is RunR with response headers on every answer.
+func RunRH(t *testing.T, group *cobra.Command, respond RequestResponder, header http.Header, args ...string) (string, []Request, error) {
+	t.Helper()
 	var mu sync.Mutex
 	var reqs []Request
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -81,6 +98,9 @@ func RunR(t *testing.T, group *cobra.Command, respond RequestResponder, args ...
 		}
 		if out == "" {
 			out = `{"detail":"ok"}`
+		}
+		for k, v := range header {
+			w.Header()[k] = v
 		}
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(out))
