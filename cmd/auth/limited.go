@@ -9,7 +9,7 @@ import (
 
 // LimitedTokenNote tells what a token limited to projects cannot do.
 const LimitedTokenNote = "A token limited to projects reaches only those projects: organization-wide commands " +
-	"(billing, team, API tokens, floating IPs, DNS of the organization) answer 403 and other projects' resources 404."
+	"(billing, team, API tokens, floating IPs, alert channels) answer 403 and other projects' resources 404."
 
 // tokenAccess is what an API token reaches: all of the organization, or only
 // some projects (X-CubePath-Limited on any answer to the token).

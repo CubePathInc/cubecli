@@ -19,7 +19,7 @@ The effective access is the **creator's access right now**, cut to the **scopes 
   answers 404.
 - Projects created after the token do not enter it.
 - Organization-wide commands answer 403 with a limited token: billing, team, API tokens, floating IPs, the
-  organization's own DNS and alerts, tickets. `cubecli project create`, `update` and `delete` do too.
+  alert channels, tickets. DNS zones follow their project. `cubecli project create`, `update` and `delete` do too.
 - A resource of a project outside the token answers 404, the same as one that does not exist.
 - `cubecli ssh-key create` works, and the token deletes only the SSH keys its creator created.
 - A collaborator's token follows the organization setting. If an owner or administrator turns it off, **every

@@ -48,6 +48,13 @@ func LimitedHint(e *APIError) string {
 	case e.StatusCode == http.StatusForbidden && (strings.Contains(low, "collaborator tokens are paused") ||
 		strings.Contains(low, "tokens de los colaboradores est")):
 		return "the token works again when an organization owner or administrator allows collaborators to create tokens"
+	case e.StatusCode == http.StatusForbidden && (strings.Contains(low, "not valid for this service") ||
+		strings.Contains(low, "no es válido para este servicio")):
+		// The AI Gateway answers 403 to a token limited to projects (it bills the whole organization): not an outside project.
+		return "the AI Gateway does not accept tokens limited to projects: use a token without a project list"
+	case isTokenManagement(low):
+		// The rules of creating or editing a token (permissions, IP lists, limits, narrowing): the server's message is the whole story.
+		return ""
 	case e.StatusCode == http.StatusForbidden && (strings.Contains(low, "creating tokens is allowed") ||
 		strings.Contains(low, "crear tokens lo permite")):
 		return "ask an organization owner or administrator to allow it"
@@ -55,6 +62,21 @@ func LimitedHint(e *APIError) string {
 		return OutsideTokenHint
 	}
 	return ""
+}
+
+// isTokenManagement recognises the messages of token.scopes_required, token.scope_not_allowed, token.ip_lists_not_allowed,
+// token.collaborator_token_narrow_only and token.limit_reached_user/org (English and Spanish).
+func isTokenManagement(low string) bool {
+	for _, w := range []string{
+		"permissions of this token", "permisos de este token", "permissions is not available to you", "permisos no está disponible",
+		"lists of ips are not available", "listas de ip no están disponibles", "can be reduced here", "se pueden reducir aquí",
+		"limit of 5 api tokens", "límite de 5 tokens", "limit of 50 api tokens", "límite de 50 tokens",
+	} {
+		if strings.Contains(low, w) {
+			return true
+		}
+	}
+	return false
 }
 
 func isProjectIDRequired(low string) bool {

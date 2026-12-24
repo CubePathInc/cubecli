@@ -58,6 +58,12 @@ func TestLimitedMessage(t *testing.T) {
 			[]string{"paused", "owner or administrator allows"}, []string{"outside"}},
 		{"off", APIError{StatusCode: 403, Detail: "Creating tokens is allowed by an organization administrator."},
 			[]string{"ask an organization owner"}, []string{"outside"}},
+		{"gateway", APIError{StatusCode: 403, Detail: "This token is not valid for this service."},
+			[]string{"AI Gateway does not accept"}, []string{"outside"}},
+		{"scope not allowed", APIError{StatusCode: 403, Detail: "One of the permissions is not available to you in this token."},
+			[]string{"One of the permissions"}, []string{"outside"}},
+		{"narrow only", APIError{StatusCode: 403, Detail: "The projects of a collaborator's token can be reduced here, not widened: the collaborator widens them."},
+			[]string{"reduced here"}, []string{"outside"}},
 		{"conflict", APIError{StatusCode: 409, Detail: "busy"}, []string{"busy"}, []string{"outside", "--project"}},
 	}
 	for _, c := range cases {
