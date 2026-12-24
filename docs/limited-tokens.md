@@ -53,7 +53,7 @@ where there is no profile on disk), in a line "CUBE_API_TOKEN access: limited to
 | `A token limited to projects does not manage projects: ...` | `project create`, `update` and `delete` belong to an owner or administrator. |
 | `Collaborator tokens are paused: ...` | The organization setting was turned off. Ask an owner or administrator. |
 | `Creating tokens is allowed by an organization administrator.` | The setting is off, so a collaborator cannot create or widen a token. |
-| `This API token is limited to projects: update terraform-provider-cubepath to 0.25.0 or later.` | Terraform provider too old for a limited token; cubecli is not affected. |
+| `This API token is limited to projects: update terraform-provider-cubepath to 0.26.0 or later.` | Terraform provider too old for a limited token; cubecli is not affected. |
 
 ## In CI
 

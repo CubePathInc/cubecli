@@ -52,7 +52,7 @@ func TestLimitedMessage(t *testing.T) {
 		{"id required", APIError{StatusCode: 400, Detail: "Project ID is required"}, []string{"pass --project with one of the token's projects"}, nil},
 		{"id required es", APIError{StatusCode: 400, Detail: "Se requiere el ID del proyecto"}, []string{"pass --project"}, nil},
 		{"other 400", APIError{StatusCode: 400, Detail: "bad name"}, []string{"bad name"}, []string{"--project", "outside"}},
-		{"client outdated", APIError{StatusCode: 403, Detail: "This API token is limited to projects: update terraform-provider-cubepath to 0.25.0 or later."},
+		{"client outdated", APIError{StatusCode: 403, Detail: "This API token is limited to projects: update terraform-provider-cubepath to 0.26.0 or later."},
 			[]string{"update terraform-provider-cubepath"}, []string{"outside"}},
 		{"paused", APIError{StatusCode: 403, Detail: "Collaborator tokens are paused: an organization administrator has to allow them."},
 			[]string{"paused", "owner or administrator allows"}, []string{"outside"}},
