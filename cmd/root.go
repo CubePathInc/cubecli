@@ -32,6 +32,7 @@ import (
 	"github.com/CubePathInc/cubecli/cmd/snapshot"
 	"github.com/CubePathInc/cubecli/cmd/spot"
 	"github.com/CubePathInc/cubecli/cmd/sshkey"
+	"github.com/CubePathInc/cubecli/cmd/stream"
 	"github.com/CubePathInc/cubecli/cmd/transcoder"
 	"github.com/CubePathInc/cubecli/cmd/vps"
 	"github.com/CubePathInc/cubecli/internal/api"
@@ -128,6 +129,7 @@ func init() {
 		objectstorage.NewCmd(),
 		manageddatabase.NewCmd(),
 		transcoder.NewCmd(),
+		stream.NewCmd(),
 		alert.NewCmd(),
 		skillscmd.NewCmd(),
 		mcpcmd.NewCmd(),

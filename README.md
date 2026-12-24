@@ -626,6 +626,27 @@ Cloud Alerts is a plan feature. Creating alerts or channels, and edits that acti
 | `cubecli transcoder batch --file <json>` | Submit up to 1000 jobs |
 | `cubecli transcoder list\|show\|outputs\|cancel` | Follow jobs and their files |
 
+### Video Stream
+
+CubePath Stream is video on demand: upload a file or import it from a URL, it is encoded to HLS in several qualities, and you embed the player page in an iframe. `stream` is also available as `video`. It needs the `video:read` and `video:write` login scopes. A library is `signed` (default, the files are only reachable through the player page) or `public`. Storage and delivery are billed as Object Storage and CDN usage; encoding is free within the monthly quota. See [docs/stream.md](docs/stream.md).
+
+| Command | Description |
+|---------|-------------|
+| `cubecli stream library list\|show\|create\|update\|delete` | Libraries: protection (`--protection signed\|public`), qualities (`--resolutions 480,720,1080`), project |
+| `cubecli stream library domains <library>` | Sites allowed to embed the player (`--set`, `--add`, `--remove`, `--clear`); a soft lock that only browsers honour |
+| `cubecli stream library player <library>` | Player appearance: `--color`, `--lang`, `--rates`, `--control pip=false`, `--reset` |
+| `cubecli stream library watermark set\|remove` | The image laid over the videos encoded from then on |
+| `cubecli stream video upload <library> <file>` | Multipart upload, parts in parallel with retries and a progress bar; `--wait` follows the encoding |
+| `cubecli stream video import <library> --url <url>` | Have CubePath download a public URL |
+| `cubecli stream video list\|show\|update\|delete\|restore\|reencode\|abort` | Videos; a deleted one stays 7 days in the trash |
+| `cubecli stream video wait <library> <video>` | Until the video is ready; fails if it failed |
+| `cubecli stream video embed <library> <video>` | The iframe snippet (`--component` for public libraries) |
+| `cubecli stream video subtitles add\|list\|update\|delete` | VTT or SRT files per language |
+| `cubecli stream video chapters show\|set` | Chapters from a JSON or `0:00 Title` text file |
+| `cubecli stream video poster show\|set\|reset` | Poster from one of the six stills or your own image |
+| `cubecli stream usage` | Encoding, delivery, storage and views per library and month |
+| `cubecli stream analytics <library> [video]` | Playback analytics of the last 7 days (up to 30) |
+
 ## Global Flags
 
 ```

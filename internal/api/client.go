@@ -198,3 +198,26 @@ func (c *Client) PostFile(path, field, fileName string, content []byte) (json.Ra
 	}
 	return c.doRaw(http.MethodPost, path, w.FormDataContentType(), buf.Bytes())
 }
+
+// Multipart sends one file as multipart/form-data under the form field `field`, plus the text
+// fields in `fields`, with the given method (the subtitle and watermark routes are PUTs).
+func (c *Client) Multipart(method, path string, fields map[string]string, field, fileName string, content []byte) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	for k, v := range fields {
+		if err := w.WriteField(k, v); err != nil {
+			return nil, fmt.Errorf("failed to build upload: %w", err)
+		}
+	}
+	part, err := w.CreateFormFile(field, fileName)
+	if err != nil {
+		return nil, fmt.Errorf("failed to build upload: %w", err)
+	}
+	if _, err := part.Write(content); err != nil {
+		return nil, fmt.Errorf("failed to build upload: %w", err)
+	}
+	if err := w.Close(); err != nil {
+		return nil, fmt.Errorf("failed to build upload: %w", err)
+	}
+	return c.doRaw(method, path, w.FormDataContentType(), buf.Bytes())
+}

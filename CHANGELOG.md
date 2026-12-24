@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.19.0 (2026-12-24)
+
+- New command group `stream` (alias `video`) for CubePath Stream, video on demand. It needs the `video:read` and `video:write` scopes.
+- `stream library list|show|create|update|delete` manage libraries: `signed` or `public` protection and the qualities to encode (`--resolutions`). Switching to public and deleting ask for confirmation unless `-f`.
+- `stream library domains` shows or sets the sites allowed to embed the player; `stream library player` sets its appearance; `stream library watermark set|remove` manage the watermark of future encodings.
+- `stream video upload <library> <file>` does the multipart upload itself: parts in parallel (`--parallel`), a failed part is retried with a fresh URL, a progress bar on a terminal, Ctrl-C aborts and discards the upload, and the file is checked against the 10 GiB limit before anything is created. `--wait` follows the encoding until the video is ready or failed.
+- `stream video import` creates a video from a public URL. `stream video list|show|update|delete|restore|reencode|abort|wait` cover the rest of a video's life; a deleted video stays seven days in the trash.
+- `stream video subtitles add|list|update|delete` (VTT or SRT), `stream video chapters show|set` (JSON or `0:00 Title` lines) and `stream video poster show|set|reset`.
+- `stream video embed` prints the iframe snippet; `--component` prints the `<cubepath-player>` web component for public libraries.
+- `stream usage` shows encoding, delivery, storage and views per library and month; `stream analytics` shows the playback analytics of a library or a video.
+- New page [docs/stream.md](docs/stream.md).
+
 ## 2.18.0 (2026-12-23)
 
 - API tokens can be limited to some projects, and project collaborators can create their own. cubecli recognises them from the `X-CubePath-Limited` header the API sends on every answer to such a token.
