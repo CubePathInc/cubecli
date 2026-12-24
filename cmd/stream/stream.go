@@ -29,7 +29,7 @@ as they are). Storage and delivery are billed at Object Storage and CDN prices;
 encoding is free within the monthly quota of the plan.
 
 The commands need the login scopes video:read (reads) and video:write
-(everything else, deleting included), and a plan that includes Stream.`,
+(everything else, deleting included). Stream is open to every organization.`,
 	}
 	c.AddCommand(libraryCmd(), videoCmd(), usageCmd(), analyticsCmd())
 	return c

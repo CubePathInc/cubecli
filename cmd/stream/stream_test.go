@@ -569,7 +569,7 @@ func TestUsageAndAnalytics(t *testing.T) {
 	}
 
 	out, reqs, err = cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
-		return 200, `{"since":"a","until":"b","summary":{"loads":5,"views":3,"viewers":2,"watch_seconds":90,"avg_view_seconds":30,"startup_p50_ms":400,"startup_p95_ms":900,"rebuffer_ratio":0.01,"error_sessions":0},"top_videos":[{"uuid":"v","title":"Talk","views":3,"watch_seconds":90}],"countries":[{"key":"ES","views":3,"watch_seconds":90}],"embed_hosts":[],"devices":[]}`
+		return 200, `{"since":"a","until":"b","summary":{"loads":5,"views":3,"viewers":2,"watch_seconds":90.5,"avg_view_seconds":30,"startup_p50_ms":400,"startup_p95_ms":900,"rebuffer_ratio":0.01,"error_sessions":0},"top_videos":[{"uuid":"v","title":"Talk","views":3,"watch_seconds":90}],"countries":[{"key":"ES","views":3,"watch_seconds":90}],"embed_hosts":[],"devices":[]}`
 	}, "analytics", lib, "--since", "2026-12-01", "--until", "2026-12-08T00:00:00Z")
 	if err != nil {
 		t.Fatal(err)

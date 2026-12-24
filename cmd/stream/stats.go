@@ -194,9 +194,9 @@ func parseWindow(v string, now time.Time) (string, error) {
 }
 
 type kv struct {
-	Key          string `json:"key"`
-	Views        int64  `json:"views"`
-	WatchSeconds int64  `json:"watch_seconds"`
+	Key          string  `json:"key"`
+	Views        int64   `json:"views"`
+	WatchSeconds float64 `json:"watch_seconds"`
 }
 
 func renderAnalytics(resp json.RawMessage, single bool) error {
@@ -207,7 +207,7 @@ func renderAnalytics(resp json.RawMessage, single bool) error {
 			Loads          int64    `json:"loads"`
 			Views          int64    `json:"views"`
 			Viewers        int64    `json:"viewers"`
-			WatchSeconds   int64    `json:"watch_seconds"`
+			WatchSeconds   float64  `json:"watch_seconds"`
 			AvgViewSeconds *float64 `json:"avg_view_seconds"`
 			StartupP50     *float64 `json:"startup_p50_ms"`
 			StartupP95     *float64 `json:"startup_p95_ms"`
@@ -215,10 +215,10 @@ func renderAnalytics(resp json.RawMessage, single bool) error {
 			ErrorSessions  int64    `json:"error_sessions"`
 		} `json:"summary"`
 		TopVideos []struct {
-			UUID         string `json:"uuid"`
-			Title        string `json:"title"`
-			Views        int64  `json:"views"`
-			WatchSeconds int64  `json:"watch_seconds"`
+			UUID         string  `json:"uuid"`
+			Title        string  `json:"title"`
+			Views        int64   `json:"views"`
+			WatchSeconds float64 `json:"watch_seconds"`
 		} `json:"top_videos"`
 		Countries []kv `json:"countries"`
 		Hosts     []kv `json:"embed_hosts"`

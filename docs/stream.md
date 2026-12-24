@@ -1,6 +1,6 @@
 # CubePath Stream with cubecli
 
-`cubecli stream` (alias `cubecli video`) manages CubePath Stream, video on demand: libraries, videos, the player and its analytics. It needs the `video:read` scope for reads and `video:write` for everything else (deleting included), and a plan that includes Stream.
+`cubecli stream` (alias `cubecli video`) manages CubePath Stream, video on demand: libraries, videos, the player and its analytics. It needs the `video:read` scope for reads and `video:write` for everything else (deleting included). Stream is open to every organization.
 
 ## How it fits together
 
