@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CubePathInc/cubecli/internal/api"
 	"github.com/CubePathInc/cubecli/internal/cmdtest"
 )
 
@@ -609,5 +610,36 @@ func TestJSONOutputIsPassedThrough(t *testing.T) {
 	var v []map[string]interface{}
 	if err := json.Unmarshal([]byte(out), &v); err != nil || v[0]["uuid"] != "l1" {
 		t.Fatalf("not clean JSON: %q %v", out, err)
+	}
+}
+
+func TestRestoreRepeatsWhileTheFilesAreStillMoving(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls < 3 {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"detail":"still moving"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"uuid":"v","status":"ready"}`))
+	}))
+	defer srv.Close()
+	resp, err := restoreVideo(api.NewClient(srv.URL, "t"), "/video/libraries/l/videos/v/restore", 0)
+	if err != nil || calls != 3 || !strings.Contains(string(resp), "ready") {
+		t.Fatalf("calls=%d err=%v resp=%s", calls, err, resp)
+	}
+}
+
+func TestRestoreDoesNotRepeatOtherErrors(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		http.Error(w, `{"detail":"gone"}`, http.StatusGone)
+	}))
+	defer srv.Close()
+	if _, err := restoreVideo(api.NewClient(srv.URL, "t"), "/x/restore", 0); err == nil || calls != 1 {
+		t.Fatalf("calls=%d err=%v", calls, err)
 	}
 }

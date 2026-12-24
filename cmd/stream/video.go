@@ -3,12 +3,15 @@ package stream
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/CubePathInc/cubecli/internal/api"
 	"github.com/CubePathInc/cubecli/internal/cmdutil"
 	"github.com/CubePathInc/cubecli/internal/output"
 	"github.com/spf13/cobra"
@@ -317,7 +320,7 @@ func vidRestoreCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			resp, err := call(cmd, "Restoring video...", func() (json.RawMessage, error) {
-				return cmdutil.GetClient(cmd).Post(videoPath(args[0], args[1])+"/restore", nil)
+				return restoreVideo(cmdutil.GetClient(cmd), videoPath(args[0], args[1])+"/restore", restorePause)
 			})
 			if err != nil {
 				return err
@@ -329,6 +332,26 @@ func vidRestoreCmd() *cobra.Command {
 			return nil
 		},
 	}
+}
+
+// restoreAttempts bounds the repeats of a restore: the API moves the files back for up to 20 s per call and answers 503
+// while some are left, so a big video takes a few calls.
+const restoreAttempts = 10
+
+var restorePause = 2 * time.Second
+
+func restoreVideo(c *api.Client, path string, pause time.Duration) (json.RawMessage, error) {
+	var resp json.RawMessage
+	var err error
+	for attempt := 1; attempt <= restoreAttempts; attempt++ {
+		resp, err = c.Post(path, nil)
+		var apiErr *api.APIError
+		if err == nil || !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusServiceUnavailable {
+			return resp, err
+		}
+		time.Sleep(pause)
+	}
+	return resp, err
 }
 
 // --- reencode ---
