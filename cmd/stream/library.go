@@ -151,8 +151,10 @@ are: anyone with a file URL can watch it.
 
 --resolutions picks the qualities every video is encoded to (240, 360, 480, 720,
 1080, 1440, 2160; all of them by default). Nothing is encoded above the original.
-The project only counts for the first library: the storage of the organization
-lives in one project and later libraries follow it.
+--project chooses the project of the library (required with a token limited to
+projects; default: the organization's first project). Each project with Stream
+has its own storage, so libraries in different projects do not share files. A
+library cannot be moved to another project afterwards.
 
 Creating a library creates its storage and CDN zone, billed at Object Storage and
 CDN prices.`,
@@ -195,7 +197,7 @@ CDN prices.`,
 	}
 	cmd.Flags().String("protection", "signed", "signed (player page only) or public (files served by the CDN)")
 	cmd.Flags().IntSlice("resolutions", nil, "Qualities to encode: 240,360,480,720,1080,1440,2160 (default all)")
-	cmd.Flags().IntP("project", "p", 0, "Project ID (only the first library chooses it; default: the organization's first project)")
+	cmd.Flags().IntP("project", "p", 0, "Project ID of the library (required with a token limited to projects; default: the organization's first project)")
 	return cmd
 }
 
