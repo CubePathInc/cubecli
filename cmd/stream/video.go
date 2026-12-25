@@ -49,6 +49,9 @@ func renderVideo(title string, v video) {
 	t.AddRow("Status", status)
 	if v.Error != "" {
 		t.AddRow("Error", v.Error)
+		if v.ErrorMessage != "" {
+			t.AddRow("Reason", v.ErrorMessage)
+		}
 	}
 	if v.Reencoding {
 		t.AddRow("Re-encoding", "yes (the previous version keeps playing)")
@@ -470,6 +473,9 @@ func waitAndReport(cmd *cobra.Command, lib, vid string) error {
 		reason := v.Error
 		if reason == "" {
 			reason = "no reason given"
+		}
+		if v.ErrorMessage != "" {
+			reason += " (" + v.ErrorMessage + ")"
 		}
 		return fmt.Errorf("video %s failed: %s", vid, reason)
 	}

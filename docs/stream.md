@@ -19,7 +19,7 @@ cubecli stream video upload <library> talk.mp4 --title "Opening talk" --wait
 cubecli stream video embed <library> <video>
 ```
 
-A video goes `created` or `fetching`, then `uploading`, `uploaded`, `encoding` (with a percentage) and `ready`; `failed` carries an error code (`unsupported_media`, `download_failed`, `source_too_large`, `timeout`, `size_mismatch`, `upload_failed`, ...). A file is 1 byte to 10 GiB. Ctrl-C during an upload aborts it; if cubecli was killed, `cubecli stream video abort <library> <video>` cleans up (the platform also does after 24 hours).
+A video goes `created` or `fetching`, then `uploading`, `uploaded`, `encoding` (with a percentage) and `ready`; `failed` carries an error code (`unsupported_media`, `download_failed`, `source_too_large`, `source_too_long`, `source_frame_rate_too_high`, `source_too_many_streams`, `source_odd_dimensions`, `incomplete_output`, `timeout`, `canceled`, `encode_failed`, `size_mismatch`, `upload_failed`) and a clear message in your language (`error_message`), which `video show` and `video wait` print next to the code. The limits of a source are a long side up to 8192 pixels, a short side up to 2160, up to 4 hours, up to 64 streams and the pixel rate of 8K at 120 fps; a rejected source does not use encoding minutes. A code that is not in the list is a newer one: read `error_message`. A file is 1 byte to 10 GiB. Ctrl-C during an upload aborts it; if cubecli was killed, `cubecli stream video abort <library> <video>` cleans up (the platform also does after 24 hours).
 
 ## Embedding
 

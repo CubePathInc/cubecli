@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `stream video show` and `stream video wait` print `error_message` (the clear reason in your language) next to the error code of a failed video; `docs/stream.md` lists the new codes `source_too_long`, `source_frame_rate_too_high`, `source_too_many_streams` and `source_odd_dimensions` and the limits of a source.
+- `stream library create` and `update` take `--drm`, `--no-drm` and `--drm-systems` (widevine, playready, fairplay) for the videos encoded from now on; `video show` says when a video has DRM.
+- `stream library create --project` is required with a token limited to projects, and the library keeps the project it was created in.
 - New `stream video playback <library> <video>` prints the playback link for the `<cubepath-player>` web component (`--html` prints the element with the player settings, `--expires-in` sets how long the token of a signed library lasts, 300 to 21600 seconds).
 - `stream video embed --component` now works for signed libraries too, using the same route; the link it prints expires, so generate it on your server for each visit. For public libraries it prints the URL the API gives instead of building it.
 

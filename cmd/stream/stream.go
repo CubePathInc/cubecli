@@ -81,6 +81,7 @@ type video struct {
 	DeletedAt      string `json:"deleted_at"`
 	PurgeAfter     string `json:"purge_after"`
 	Error          string `json:"error"`
+	ErrorMessage   string `json:"error_message"`
 	Reencoding     bool   `json:"reencoding"`
 	DRM            *bool  `json:"drm"`
 	Description    string `json:"description"`

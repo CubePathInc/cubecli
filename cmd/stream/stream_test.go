@@ -257,6 +257,15 @@ func TestWaitFailedIsAnError(t *testing.T) {
 	}
 }
 
+func TestWaitFailedPrintsErrorMessage(t *testing.T) {
+	_, _, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
+		return 200, `{"uuid":"` + vid + `","status":"failed","error":"source_frame_rate_too_high","error_message":"The frame rate is too high for the size of the video."}`
+	}, "video", "wait", lib, vid)
+	if err == nil || !strings.Contains(err.Error(), "source_frame_rate_too_high") || !strings.Contains(err.Error(), "frame rate is too high") {
+		t.Fatalf("err %v", err)
+	}
+}
+
 func TestWaitTimeout(t *testing.T) {
 	_, _, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) {
 		return 200, `{"uuid":"` + vid + `","status":"encoding"}`
