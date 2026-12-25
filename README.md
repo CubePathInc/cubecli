@@ -640,7 +640,8 @@ CubePath Stream is video on demand: upload a file or import it from a URL, it is
 | `cubecli stream video import <library> --url <url>` | Have CubePath download a public URL |
 | `cubecli stream video list\|show\|update\|delete\|restore\|reencode\|abort` | Videos; a deleted one stays 7 days in the trash |
 | `cubecli stream video wait <library> <video>` | Until the video is ready; fails if it failed |
-| `cubecli stream video embed <library> <video>` | The iframe snippet (`--component` for public libraries) |
+| `cubecli stream video embed <library> <video>` | The iframe snippet (`--component` for the web component, signed libraries included) |
+| `cubecli stream video playback <library> <video>` | The playback link for the `<cubepath-player>` web component (`--html`, `--expires-in`); it expires in signed libraries |
 | `cubecli stream video subtitles add\|list\|update\|delete` | VTT or SRT files per language |
 | `cubecli stream video chapters show\|set` | Chapters from a JSON or `0:00 Title` text file |
 | `cubecli stream video poster show\|set\|reset` | Poster from one of the six stills or your own image |

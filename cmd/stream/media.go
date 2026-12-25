@@ -480,11 +480,13 @@ an error page until it is.
 
 If the library has allowed domains, only those sites can show the player (a soft lock
 that browsers enforce). --component prints the <cubepath-player> web component
-instead, which plays the files straight from the CDN, so it only works for videos of
-a public library and counts no analytics.`,
+instead, filled in with the answer of "stream video playback". In a signed library
+that link expires: generate it on your server for each visit. The component counts
+no analytics.`,
 		Example: `  cubecli stream video embed 7f3a... 91bc...
   cubecli stream video embed 7f3a... 91bc... --width 960 --height 540
-  cubecli stream video embed 7f3a... 91bc... --component`,
+  cubecli stream video embed 7f3a... 91bc... --component
+  cubecli stream video playback 7f3a... 91bc... --html`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			v, _, err := getVideo(cmd, args[0], args[1])
@@ -507,20 +509,14 @@ a public library and counts no analytics.`,
 			iframe := fmt.Sprintf(`<iframe src="%s" width="%d" height="%d" style="border:0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe>`,
 				html.EscapeString(v.EmbedURL), width, height)
 			snippet := iframe
+			note := ""
 			if comp {
-				if l.Protection != "public" {
-					return fmt.Errorf("the web component plays the files from the CDN without the player page's signature, so it only works for public libraries; this one is %s: use the iframe", l.Protection)
+				p, _, err := getPlayback(cmd, args[0], args[1], 0)
+				if err != nil {
+					return err
 				}
-				if l.DeliveryHost == "" || v.Attempt < 1 {
-					return fmt.Errorf("the video is not ready to be played from the CDN yet")
-				}
-				src := fmt.Sprintf("https://%s/%s/%d/master.m3u8", l.DeliveryHost, v.UUID, v.Attempt)
-				snippet = `<script type="module" src="https://player.cubepath.stream/static/v1/cubepath-player.js"></script>` + "\n" +
-					fmt.Sprintf(`<cubepath-player src="%s"`, html.EscapeString(src))
-				if v.PosterURL != "" {
-					snippet += fmt.Sprintf("\n  poster=\"%s\"", html.EscapeString(v.PosterURL))
-				}
-				snippet += `></cubepath-player>`
+				snippet = componentHTML(p)
+				note = expiryNote(p)
 			}
 			if cmdutil.IsJSON(cmd) {
 				return output.PrintJSON(map[string]interface{}{
@@ -535,13 +531,16 @@ a public library and counts no analytics.`,
 			if v.Status != "ready" {
 				output.PrintWarning("The video is " + v.Status + ": the player shows an error until it is ready")
 			}
+			if note != "" {
+				output.PrintWarning(note)
+			}
 			if len(l.AllowedDomains) > 0 {
 				output.PrintInfo("Only these sites can embed it: " + strings.Join(l.AllowedDomains, ", "))
 			}
 			return nil
 		},
 	}
-	cmd.Flags().Bool("component", false, "Print the <cubepath-player> web component (public libraries only)")
+	cmd.Flags().Bool("component", false, "Print the <cubepath-player> web component (see 'video playback')")
 	cmd.Flags().Int("width", 640, "iframe width in pixels")
 	cmd.Flags().Int("height", 360, "iframe height in pixels")
 	return cmd

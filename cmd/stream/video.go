@@ -24,7 +24,7 @@ func videoCmd() *cobra.Command {
 		Short:   "Upload and manage the videos of a library",
 	}
 	c.AddCommand(vidListCmd(), vidShowCmd(), uploadCmd(), importCmd(), vidUpdateCmd(), vidDeleteCmd(),
-		vidRestoreCmd(), vidReencodeCmd(), vidAbortCmd(), waitCmd(), embedCmd(),
+		vidRestoreCmd(), vidReencodeCmd(), vidAbortCmd(), waitCmd(), embedCmd(), playbackCmd(),
 		subtitlesCmd(), chaptersCmd(), posterCmd())
 	return c
 }

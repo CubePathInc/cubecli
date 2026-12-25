@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New `stream video playback <library> <video>` prints the playback link for the `<cubepath-player>` web component (`--html` prints the element with the player settings, `--expires-in` sets how long the token of a signed library lasts, 300 to 21600 seconds).
+- `stream video embed --component` now works for signed libraries too, using the same route; the link it prints expires, so generate it on your server for each visit. For public libraries it prints the URL the API gives instead of building it.
+
 ## 2.19.0 (2026-12-24)
 
 - New command group `stream` (alias `video`) for CubePath Stream, video on demand. It needs the `video:read` and `video:write` scopes.

@@ -23,7 +23,9 @@ A video goes `created` or `fetching`, then `uploading`, `uploaded`, `encoding` (
 
 ## Embedding
 
-`stream video embed` prints an iframe pointing at `https://player.cubepath.stream/embed/<library>/<video>`. It is the same for signed and public libraries: the page signs the playback itself. `--component` prints the `<cubepath-player>` web component, which plays the CDN files directly, so it works only for public libraries and sends no analytics.
+`stream video embed` prints an iframe pointing at `https://player.cubepath.stream/embed/<library>/<video>`. It is the same for signed and public libraries: the page signs the playback itself. `--component` prints the `<cubepath-player>` web component filled in with the answer of `stream video playback`; it sends no analytics.
+
+`stream video playback <library> <video>` calls `GET /video/libraries/<library>/videos/<video>/playback` and prints the manifest URL and when it expires (`--html` prints the `<script>` and the `<cubepath-player>` element with every value escaped, the `meta` JSON included; `--json` prints the answer as it is; `--expires-in` is 300 to 21600 seconds, 6 hours by default). It works for signed and public libraries. In a signed library the manifest URL carries a playback token that expires, so the printed snippet is for trying the component: on a real site your server makes the same call (an API key with `video:read`) for each visit and writes the answer into the page. The token only gates the first request for each list (manifest, qualities, subtitles, storyboard); chunks already loading keep working for up to about 7 hours whatever `--expires-in` is. A video that is not ready answers 409 and a deleted or removed one 410.
 
 ## Subtitles, chapters, poster
 

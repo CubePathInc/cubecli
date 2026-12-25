@@ -45,7 +45,7 @@ func TestCommandTree(t *testing.T) {
 		{"library", "domains"}, {"library", "player"}, {"library", "watermark", "set"}, {"library", "watermark", "remove"},
 		{"video", "list"}, {"video", "show"}, {"video", "upload"}, {"video", "import"}, {"video", "update"},
 		{"video", "delete"}, {"video", "restore"}, {"video", "reencode"}, {"video", "abort"}, {"video", "wait"},
-		{"video", "embed"}, {"video", "subtitles", "add"}, {"video", "subtitles", "list"}, {"video", "subtitles", "delete"},
+		{"video", "embed"}, {"video", "playback"}, {"video", "subtitles", "add"}, {"video", "subtitles", "list"}, {"video", "subtitles", "delete"},
 		{"video", "chapters", "set"}, {"video", "poster", "set"}, {"usage"}, {"analytics"},
 	} {
 		if c, _, err := root.Find(path); err != nil || c.Name() != path[len(path)-1] {
@@ -447,15 +447,75 @@ func TestEmbedIframeAndComponent(t *testing.T) {
 	if !strings.Contains(out, `<iframe src="https://player.cubepath.stream/embed/`+lib+`/`+vid+`" width="800" height="450"`) || !strings.Contains(out, "example.com") {
 		t.Fatalf("iframe output %q", out)
 	}
-	if _, _, err := cmdtest.Run(t, NewCmd(), respond("signed"), "video", "embed", lib, vid, "--component"); err == nil {
-		t.Fatal("component accepted for a signed library")
-	}
-	out, _, err = cmdtest.Run(t, NewCmd(), respond("public"), "video", "embed", lib, vid, "--component")
+	out, reqs, err := cmdtest.Run(t, NewCmd(), playbackResponder("signed"), "video", "embed", lib, vid, "--component")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, `src="https://v-1.cubecdn.io/`+vid+`/2/master.m3u8"`) || !strings.Contains(out, "<cubepath-player") {
-		t.Fatalf("component output %q", out)
+	if r := cmdtest.Last(reqs); r.Path != "/video/libraries/"+lib+"/videos/"+vid+"/playback" || r.Method != http.MethodGet {
+		t.Fatalf("request %s %s", r.Method, r.Path)
+	}
+	if !strings.Contains(out, `src="https://player.cubepath.stream/hls/`+vid+`/master.m3u8?pt=1.abc"`) || !strings.Contains(out, "<cubepath-player") {
+		t.Fatalf("signed component output %q", out)
+	}
+	out, _, err = cmdtest.Run(t, NewCmd(), playbackResponder("public"), "video", "embed", lib, vid, "--component")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `src="https://v-1.cubecdn.io/`+vid+`/2/master.m3u8"`) || strings.Contains(out, "pt=") {
+		t.Fatalf("public component output %q", out)
+	}
+}
+
+func playbackResponder(protection string) cmdtest.Responder {
+	return func(m, p string) (int, string) {
+		switch {
+		case strings.Contains(p, "/playback"):
+			if protection == "signed" {
+				return 200, `{"video":"` + vid + `","library":"` + lib + `","protection":"signed","src":"https://player.cubepath.stream/hls/` + vid + `/master.m3u8?pt=1.abc","storyboard":"https://player.cubepath.stream/hls/` + vid + `/storyboard.vtt?pt=1.abc","poster":"https://v-1.cubecdn.io/p.jpg?token=v2.x&expires=9","token":"1.abc","expires_at":"2027-01-15T14:00:00Z","allowed_domains":[],"meta":{"v":1,"title":"A \"quoted\" <b>&</b> title"}}`
+			}
+			return 200, `{"video":"` + vid + `","library":"` + lib + `","protection":"public","src":"https://v-1.cubecdn.io/` + vid + `/2/master.m3u8","storyboard":null,"poster":null,"token":null,"expires_at":null,"allowed_domains":[],"meta":{"v":1}}`
+		case strings.Contains(p, "/videos/"):
+			return 200, `{"uuid":"` + vid + `","status":"ready","attempt":2,"embed_url":"https://player.cubepath.stream/embed/` + lib + `/` + vid + `"}`
+		}
+		return 200, `{"uuid":"` + lib + `","protection":"` + protection + `","allowed_domains":[]}`
+	}
+}
+
+func TestPlayback(t *testing.T) {
+	for _, bad := range []string{"299", "21601", "0", "-5"} {
+		if _, _, err := cmdtest.Run(t, NewCmd(), playbackResponder("signed"), "video", "playback", lib, vid, "--expires-in", bad); err == nil {
+			t.Errorf("--expires-in %s accepted", bad)
+		}
+	}
+	out, reqs, err := cmdtest.Run(t, NewCmd(), playbackResponder("signed"), "video", "playback", lib, vid, "--expires-in", "3600", "--html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := cmdtest.Last(reqs); !strings.HasSuffix(r.Path, "/playback?expires_in=3600") {
+		t.Fatalf("request %+v", r)
+	}
+	for _, want := range []string{
+		`meta="{&#34;v&#34;:1,&#34;title&#34;:&#34;A \&#34;quoted\&#34; &lt;b&gt;&amp;&lt;/b&gt; title&#34;}"`,
+		`poster="https://v-1.cubecdn.io/p.jpg?token=v2.x&amp;expires=9"`,
+		`storyboard="https://player.cubepath.stream/hls/` + vid + `/storyboard.vtt?pt=1.abc"`,
+		"2027-01-15T14:00:00Z",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in %q", want, out)
+		}
+	}
+	out, _, err = cmdtest.Run(t, NewCmd(), playbackResponder("public"), "video", "playback", lib, vid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "https://v-1.cubecdn.io/"+vid+"/2/master.m3u8") || strings.Contains(out, "expires at") {
+		t.Fatalf("public output %q", out)
+	}
+	for _, code := range []int{409, 410} {
+		c := code
+		if _, _, err := cmdtest.Run(t, NewCmd(), func(m, p string) (int, string) { return c, `{"detail":"nope","code":"x"}` }, "video", "playback", lib, vid); err == nil {
+			t.Errorf("%d not reported", c)
+		}
 	}
 }
 
