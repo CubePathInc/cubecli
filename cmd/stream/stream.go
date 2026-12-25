@@ -51,7 +51,11 @@ type library struct {
 	VideoCount     *int            `json:"video_count"`
 	AllowedDomains []string        `json:"allowed_domains"`
 	Player         json.RawMessage `json:"player"`
-	Watermark      *struct {
+	DRM            *struct {
+		Enabled bool     `json:"enabled"`
+		Systems []string `json:"systems"`
+	} `json:"drm"`
+	Watermark *struct {
 		Position string `json:"position"`
 		Scale    int    `json:"scale_pct"`
 		Opacity  int    `json:"opacity"`
@@ -78,6 +82,7 @@ type video struct {
 	PurgeAfter     string `json:"purge_after"`
 	Error          string `json:"error"`
 	Reencoding     bool   `json:"reencoding"`
+	DRM            *bool  `json:"drm"`
 	Description    string `json:"description"`
 	Renditions     []struct {
 		Height  int   `json:"height"`
@@ -234,4 +239,49 @@ func parseResolutions(cmd *cobra.Command) ([]int, bool, error) {
 		return nil, false, fmt.Errorf("--resolutions needs at least one height")
 	}
 	return vals, true, nil
+}
+
+var validDRMSystems = map[string]bool{"widevine": true, "playready": true, "fairplay": true}
+
+// parseDRM reads --drm, --no-drm and --drm-systems into the "drm" field of a library body: an object to turn it on,
+// nil to turn it off. set is false when none of the flags was given.
+func parseDRM(cmd *cobra.Command) (value interface{}, set bool, err error) {
+	on, _ := cmd.Flags().GetBool("drm")
+	off, _ := cmd.Flags().GetBool("no-drm")
+	systems, _ := cmd.Flags().GetStringSlice("drm-systems")
+	switch {
+	case on && off:
+		return nil, false, fmt.Errorf("--drm and --no-drm cannot be used together")
+	case off && len(systems) > 0:
+		return nil, false, fmt.Errorf("--drm-systems only goes with --drm")
+	case off:
+		return nil, true, nil
+	case len(systems) > 0 && !on:
+		return nil, false, fmt.Errorf("--drm-systems only goes with --drm")
+	case !on:
+		return nil, false, nil
+	}
+	drm := map[string]interface{}{"enabled": true}
+	if len(systems) > 0 {
+		seen := map[string]bool{}
+		for i, sys := range systems {
+			sys = strings.ToLower(strings.TrimSpace(sys))
+			if !validDRMSystems[sys] {
+				return nil, false, fmt.Errorf("invalid DRM system %q: choose from widevine, playready, fairplay", sys)
+			}
+			if seen[sys] {
+				return nil, false, fmt.Errorf("DRM system %q is repeated", sys)
+			}
+			seen[sys] = true
+			systems[i] = sys
+		}
+		drm["systems"] = systems
+	}
+	return drm, true, nil
+}
+
+func addDRMFlags(cmd *cobra.Command) {
+	cmd.Flags().Bool("drm", false, "Encrypt the videos encoded from now on with DRM (needs the video_drm permission and signed protection; licenses have a cost)")
+	cmd.Flags().Bool("no-drm", false, "Turn DRM off for the videos encoded from now on")
+	cmd.Flags().StringSlice("drm-systems", nil, "DRM systems with --drm: widevine,playready,fairplay (default all)")
 }

@@ -53,6 +53,9 @@ func renderVideo(title string, v video) {
 	if v.Reencoding {
 		t.AddRow("Re-encoding", "yes (the previous version keeps playing)")
 	}
+	if v.DRM != nil && *v.DRM {
+		t.AddRow("DRM", "yes")
+	}
 	t.AddRow("Duration", formatDuration(v.DurationMS))
 	t.AddRow("Resolution", formatSize(v.Width, v.Height))
 	t.AddRow("Source size", bytesPtr(v.SourceBytes))

@@ -703,3 +703,35 @@ func TestRestoreDoesNotRepeatOtherErrors(t *testing.T) {
 		t.Fatalf("calls=%d err=%v", calls, err)
 	}
 }
+
+func TestLibraryUpdateDRM(t *testing.T) {
+	resp := func(m, p string) (int, string) {
+		return 200, `{"uuid":"` + lib + `","name":"New","protection":"signed","status":"active","drm":{"enabled":true,"systems":["widevine"]}}`
+	}
+	out, reqs, err := cmdtest.Run(t, NewCmd(), resp, "library", "update", lib, "--drm", "--drm-systems", "Widevine,playready")
+	if err != nil {
+		t.Fatal(err)
+	}
+	drm, _ := cmdtest.Last(reqs).Obj()["drm"].(map[string]interface{})
+	if drm["enabled"] != true || len(drm["systems"].([]interface{})) != 2 || drm["systems"].([]interface{})[0] != "widevine" {
+		t.Fatalf("drm body: %v", cmdtest.Last(reqs).Obj())
+	}
+	if !strings.Contains(out, "widevine") {
+		t.Fatalf("output: %s", out)
+	}
+	_, reqs, err = cmdtest.Run(t, NewCmd(), resp, "library", "update", lib, "--no-drm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := cmdtest.Last(reqs).Obj()["drm"]; !ok || v != nil {
+		t.Fatalf("no-drm must send drm:null, got %v", cmdtest.Last(reqs).Obj())
+	}
+	for _, args := range [][]string{
+		{"--drm", "--no-drm"}, {"--drm-systems", "widevine"}, {"--no-drm", "--drm-systems", "widevine"},
+		{"--drm", "--drm-systems", "clearkey"}, {"--drm", "--drm-systems", "widevine,widevine"},
+	} {
+		if _, reqs, err := cmdtest.Run(t, NewCmd(), nil, append([]string{"library", "update", lib}, args...)...); err == nil || len(reqs) != 0 {
+			t.Errorf("%v must fail without a request: %v", args, err)
+		}
+	}
+}

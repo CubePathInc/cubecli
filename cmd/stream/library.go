@@ -57,6 +57,9 @@ func renderLibrary(title string, l library) {
 			t.AddRow("Allowed domains", strings.Join(l.AllowedDomains, ", "))
 		}
 	}
+	if l.DRM != nil && l.DRM.Enabled {
+		t.AddRow("DRM", strings.Join(l.DRM.Systems, ", "))
+	}
 	if l.Watermark != nil {
 		t.AddRow("Watermark", fmt.Sprintf("%s, %d%% wide, %d%% opacity", l.Watermark.Position, l.Watermark.Scale, l.Watermark.Opacity))
 	}
@@ -174,6 +177,13 @@ CDN prices.`,
 			if set {
 				body["resolutions"] = res
 			}
+			drm, drmSet, err := parseDRM(cmd)
+			if err != nil {
+				return err
+			}
+			if drmSet {
+				body["drm"] = drm
+			}
 			if id, ok := intFlagValue(cmd, "project"); ok {
 				body["project_id"] = id
 			}
@@ -198,6 +208,7 @@ CDN prices.`,
 	cmd.Flags().String("protection", "signed", "signed (player page only) or public (files served by the CDN)")
 	cmd.Flags().IntSlice("resolutions", nil, "Qualities to encode: 240,360,480,720,1080,1440,2160 (default all)")
 	cmd.Flags().IntP("project", "p", 0, "Project ID of the library (required with a token limited to projects; default: the organization's first project)")
+	addDRMFlags(cmd)
 	return cmd
 }
 
@@ -210,7 +221,11 @@ func libUpdateCmd() *cobra.Command {
 		Long: `Rename a library, switch it between signed and public, or change the qualities.
 New qualities apply to the videos encoded from then on: nothing already encoded is
 encoded again (use "stream video reencode"). Switching to public makes the files
-of every video reachable by anyone who has their URL; it asks for confirmation.`,
+of every video reachable by anyone who has their URL; it asks for confirmation.
+
+--drm turns on DRM (Widevine, PlayReady and FairPlay, or the ones in --drm-systems)
+for the videos encoded from then on; --no-drm turns it off. It needs the video_drm
+permission of the organization and signed protection. Every license has a cost.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			body := map[string]interface{}{}
@@ -232,8 +247,15 @@ of every video reachable by anyone who has their URL; it asks for confirmation.`
 			if set {
 				body["resolutions"] = res
 			}
+			drm, drmSet, err := parseDRM(cmd)
+			if err != nil {
+				return err
+			}
+			if drmSet {
+				body["drm"] = drm
+			}
 			if len(body) == 0 {
-				return fmt.Errorf("nothing to change: pass --name, --protection or --resolutions")
+				return fmt.Errorf("nothing to change: pass --name, --protection, --resolutions, --drm or --no-drm")
 			}
 			if body["protection"] == "public" {
 				if !cmdutil.CheckForce(cmd, "Make the files of library "+args[0]+" public? Anyone with a file URL can watch them.") {
@@ -262,6 +284,7 @@ of every video reachable by anyone who has their URL; it asks for confirmation.`
 	cmd.Flags().String("name", "", "New name")
 	cmd.Flags().String("protection", "", "signed or public")
 	cmd.Flags().IntSlice("resolutions", nil, "Qualities for the next encodings: 240,360,480,720,1080,1440,2160")
+	addDRMFlags(cmd)
 	cmd.Flags().BoolP("force", "f", false, "Skip confirmation prompt")
 	return cmd
 }
