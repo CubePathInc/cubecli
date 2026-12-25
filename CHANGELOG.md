@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.20.0 (2026-12-25)
 
 - `stream video show` and `stream video wait` print `error_message` (the clear reason in your language) next to the error code of a failed video; `docs/stream.md` lists the new codes `source_too_long`, `source_frame_rate_too_high`, `source_too_many_streams` and `source_odd_dimensions` and the limits of a source.
 - `stream library create` and `update` take `--drm`, `--no-drm` and `--drm-systems` (widevine, playready, fairplay) for the videos encoded from now on; `video show` says when a video has DRM.
